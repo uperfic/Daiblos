@@ -418,6 +418,9 @@ fn shader_cache_dir() -> Option<&'static PathBuf> {
         if cfg!(test) || std::env::var_os("DAIBLOS_DISABLE_SHADER_CACHE").is_some() {
             return None;
         }
+        if let Some(dir) = daiblos_scene::portable::data_path("shader-cache") {
+            return Some(dir);
+        }
         #[cfg(not(target_os = "linux"))]
         let base = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)

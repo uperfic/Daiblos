@@ -132,6 +132,9 @@ fn media_mime_for_path(path: &Path) -> &'static str {
 
 #[cfg(windows)]
 fn media_webview_data_dir() -> PathBuf {
+    if let Some(dir) = daiblos_scene::portable::data_path("webview-media") {
+        return dir;
+    }
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);

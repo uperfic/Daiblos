@@ -131,6 +131,9 @@ pub struct WebWallpaperView {
 
 #[cfg(windows)]
 fn web_wallpaper_data_dir() -> PathBuf {
+    if let Some(dir) = daiblos_scene::portable::data_path("webview-wallpaper") {
+        return dir;
+    }
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);

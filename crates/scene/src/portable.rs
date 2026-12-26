@@ -36,7 +36,28 @@ pub fn portable_root_for_exe_path(
     program_files: Option<&std::ffi::OsStr>,
 ) -> Option<PathBuf> {
     let parent = exe.parent()?;
-    let exe_norm = parent.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    // Release layouts keep `daiblos-tools.exe` in a `bin\` subfolder while
+    // `daiblos.exe` and the portable data files live in the folder above. Dev
+    // builds keep both executables in `bin\`, so only step up when the parent
+    // folder actually contains the UI executable.
+    let mut root = parent.to_path_buf();
+    let is_tools_in_bin = parent
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("bin"))
+        && exe
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.eq_ignore_ascii_case("daiblos-tools.exe"));
+    if is_tools_in_bin {
+        if let Some(grandparent) = parent.parent() {
+            if grandparent.join("daiblos.exe").is_file() {
+                root = grandparent.to_path_buf();
+            }
+        }
+    }
+
+    let exe_norm = root.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
     let exe_trimmed = exe_norm.trim_end_matches('\\');
 
     let mut install_roots: Vec<PathBuf> = Vec::new();
@@ -57,7 +78,7 @@ pub fn portable_root_for_exe_path(
     if is_installed {
         return None;
     }
-    Some(parent.to_path_buf())
+    Some(root)
 }
 
 /// Returns `name` directly inside the portable root when portable mode is active.
@@ -90,13 +111,52 @@ mod tests {
     }
 
     #[test]
+    fn portable_root_tools_in_bin_uses_app_root() {
+        let base = std::env::temp_dir().join(format!(
+            "daiblos-portable-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("bin")).expect("create test bin dir");
+        std::fs::write(base.join("daiblos.exe"), []).expect("create fake ui exe");
+        let exe = base.join("bin").join("daiblos-tools.exe");
+        let la = std::ffi::OsStr::new(r"C:\Users\me\AppData\Local");
+        let pf = std::ffi::OsStr::new(r"C:\Program Files");
+        assert_eq!(
+            portable_root_for_exe_path(&exe, Some(la), Some(pf)),
+            Some(base.clone())
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn portable_root_keeps_dev_bin_layout() {
+        let base = std::env::temp_dir().join(format!(
+            "daiblos-portable-dev-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("bin")).expect("create test bin dir");
+        let exe = base.join("bin").join("daiblos-tools.exe");
+        let la = std::ffi::OsStr::new(r"C:\Users\me\AppData\Local");
+        let pf = std::ffi::OsStr::new(r"C:\Program Files");
+        assert_eq!(
+            portable_root_for_exe_path(&exe, Some(la), Some(pf)),
+            Some(base.join("bin"))
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn portable_root_excludes_msi_locations() {
         let la = std::ffi::OsStr::new(r"C:\Users\me\AppData\Local");
         let pf = std::ffi::OsStr::new(r"C:\Program Files");
         for exe in [
             r"C:\Users\me\AppData\Local\Programs\daiblos\daiblos.exe",
+            r"C:\Users\me\AppData\Local\Programs\daiblos\bin\daiblos-tools.exe",
             r"C:\Users\me\AppData\Local\daiblos\daiblos.exe",
             r"C:\Program Files\daiblos\daiblos.exe",
+            r"C:\Program Files\daiblos\bin\daiblos-tools.exe",
         ] {
             assert_eq!(
                 portable_root_for_exe_path(Path::new(exe), Some(la), Some(pf)),
