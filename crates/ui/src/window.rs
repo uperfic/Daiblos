@@ -1,0 +1,1042 @@
+//! Native Win32 RAII top-level window for the `daiblos-ui` desktop manager.
+//!
+//! Provides authentic Windows 11 framing (dark DWM titlebar, rounded corners, Mica backdrop hint,
+//! live system accent color detection, mixed-DPI `WM_DPICHANGED` handling, zero-latency
+//! `MsgWaitForMultipleObjectsEx` waking, flicker-free minimize/restore/maximize synchronization,
+//! and native `IFileOpenDialog` folder picker).
+
+use std::cell::{Cell, RefCell};
+use std::mem::size_of;
+use std::num::NonZeroIsize;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use raw_window_handle::{
+    HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle,
+};
+use serde::Serialize;
+use windows::Win32::Foundation::{
+    COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WAIT_OBJECT_0, WPARAM,
+};
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_SYSTEMBACKDROP_TYPE,
+    DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DwmGetColorizationColor,
+    DwmSetWindowAttribute,
+};
+use windows::Win32::Graphics::Gdi::{
+    CreateSolidBrush, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::WaitForSingleObject;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::{
+    FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog,
+    IFileOpenDialog, SIGDN_FILESYSPATH,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CW_USEDEFAULT, CreateIconFromResourceEx, CreateWindowExW, DefWindowProcW, DestroyIcon,
+    DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetClientRect, GetWindowLongPtrW,
+    GetWindowRect, HICON, HTCAPTION, HTCLIENT, HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT,
+    HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, ICON_BIG, ICON_SMALL, IDC_ARROW, IDI_APPLICATION,
+    IsIconic, IsZoomed, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, MINMAXINFO, MSG,
+    MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE, PeekMessageW, QS_ALLINPUT,
+    RegisterClassW, SIZE_MAXIMIZED, SIZE_MINIMIZED, SIZE_RESTORED, SW_MAXIMIZE, SW_MINIMIZE,
+    SW_RESTORE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetForegroundWindow,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, UnregisterClassW,
+    WM_ACTIVATE, WM_CLOSE, WM_DPICHANGED, WM_EXITSIZEMOVE, WM_GETMINMAXINFO,
+    WM_NCCALCSIZE, WM_NCHITTEST, WM_NCLBUTTONDOWN, WM_SETFOCUS, WM_SETICON, WM_SIZE, WNDCLASSW,
+    WS_EX_APPWINDOW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_THICKFRAME,
+};
+use windows::core::{BOOL, PCWSTR};
+
+use crate::i18n::tr_or;
+use crate::protocol::APP_LOGO_PNG;
+
+static NEXT_UI_CLASS_ID: AtomicUsize = AtomicUsize::new(1);
+
+/// Smallest window size, in pixels at 100% display scaling.
+const MIN_WINDOW_WIDTH: i32 = 960;
+const MIN_WINDOW_HEIGHT: i32 = 640;
+/// The DPI Windows reports at 100% display scaling.
+const BASE_DPI: u32 = 96;
+const DWMWCP_ROUND_VAL: u32 = 2;
+const DWMSBT_MAINWINDOW_VAL: u32 = 2;
+const WA_INACTIVE: usize = 0;
+
+/// Windows system accent color palette adapted for dark-mode WinUI 3 readability.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowsAccentPalette {
+    /// Primary dark-mode accent hex (e.g. `#60cdff`).
+    pub base: String,
+    /// Hover / pressed accent hex.
+    pub hover: String,
+    /// Subtle translucent background tint (`rgba(...)`).
+    pub subtle: String,
+    /// High-contrast foreground text color on filled accent buttons (`#0b0b0b` or `#ffffff`).
+    pub text_on_accent: String,
+}
+
+/// Lifecycle sync event emitted by [`UiWindow`] for the hosted WebView2 controller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowSyncEvent {
+    /// Window was minimized to the taskbar (hide WebView2 surface cleanly).
+    Minimized,
+    /// Window is visible and sized to `(width, height)` (ensure WebView2 is visible and aligned).
+    VisibleSized(u32, u32),
+}
+
+type ResizeCallback = Box<dyn Fn(u32, u32)>;
+
+struct UiWindowState {
+    close_requested: Cell<bool>,
+    minimized: Cell<bool>,
+    needs_sync: Cell<bool>,
+    last_size: Cell<(u32, u32)>,
+    live_resize: RefCell<Option<ResizeCallback>>,
+}
+
+/// RAII wrapper around a Win32 `HICON` created from embedded PNG bytes.
+struct OwnedIcon(HICON);
+
+impl OwnedIcon {
+    fn from_png(png: &[u8], size: i32) -> Option<Self> {
+        // SAFETY: Windows Vista+ decodes PNG buffers passed to `CreateIconFromResourceEx`.
+        unsafe { CreateIconFromResourceEx(png, true, 0x0003_0000, size, size, LR_DEFAULTCOLOR) }
+            .ok()
+            .map(Self)
+    }
+}
+
+impl Drop for OwnedIcon {
+    fn drop(&mut self) {
+        if !self.0.0.is_null() {
+            // SAFETY: `self.0` was created via `CreateIconFromResourceEx` and owned exclusively here.
+            unsafe {
+                let _ = DestroyIcon(self.0);
+            }
+        }
+    }
+}
+
+/// Top-level native Windows window hosting the `daiblos-ui` WebView2 interface.
+pub struct UiWindow {
+    hwnd: HWND,
+    hinstance: HINSTANCE,
+    class_name_wide: Vec<u16>,
+    _icon_big: Option<OwnedIcon>,
+    _icon_small: Option<OwnedIcon>,
+    state: Box<UiWindowState>,
+}
+
+impl UiWindow {
+    /// Creates and shows a native Windows 11 dark-themed desktop window.
+    ///
+    /// `width` and `height` are in pixels at 100% scaling, and grow with the display's scaling.
+    pub fn new(title: &str, width: i32, height: i32) -> Result<Self, String> {
+        // SAFETY: `GetModuleHandleW(None)` retrieves the calling module handle.
+        let hmodule = unsafe { GetModuleHandleW(None) }
+            .map_err(|e| format!("GetModuleHandleW(ui) failed: {e}"))?;
+        let hinstance = HINSTANCE(hmodule.0);
+
+        let class_id = NEXT_UI_CLASS_ID.fetch_add(1, Ordering::Relaxed);
+        let class_name_wide = encode_wide(&format!("DaiblosUiWindow_{class_id}"));
+        let title_wide = encode_wide(title);
+
+        let icon_big = OwnedIcon::from_png(APP_LOGO_PNG, 48);
+        let icon_small = OwnedIcon::from_png(APP_LOGO_PNG, 16);
+
+        // SAFETY: Standard Win32 cursor, fallback icon, and solid `#202020` Windows 11 dark brush.
+        let (cursor, fallback_icon, bg_brush) = unsafe {
+            let cursor = LoadCursorW(None, IDC_ARROW).unwrap_or_default();
+            let icon = LoadIconW(None, IDI_APPLICATION).unwrap_or_default();
+            let bg = CreateSolidBrush(COLORREF(0x0024_1f1c));
+            (cursor, icon, bg)
+        };
+        let class_icon = icon_big.as_ref().map_or(fallback_icon, |i| i.0);
+
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(ui_wnd_proc),
+            hInstance: hinstance,
+            hCursor: cursor,
+            hIcon: class_icon,
+            hbrBackground: bg_brush,
+            lpszClassName: PCWSTR::from_raw(class_name_wide.as_ptr()),
+            ..Default::default()
+        };
+
+        // SAFETY: `wc` holds a valid window procedure and NUL-terminated UTF-16 class name.
+        let atom = unsafe { RegisterClassW(&wc) };
+        if atom == 0 {
+            return Err("RegisterClassW(ui) failed".to_string());
+        }
+
+        let state = Box::new(UiWindowState {
+            close_requested: Cell::new(false),
+            minimized: Cell::new(false),
+            needs_sync: Cell::new(false),
+            last_size: Cell::new((
+                width.max(MIN_WINDOW_WIDTH) as u32,
+                height.max(MIN_WINDOW_HEIGHT) as u32,
+            )),
+            live_resize: RefCell::new(None),
+        });
+
+        // SAFETY: Creating an overlapped top-level desktop window using our registered class.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WS_EX_APPWINDOW,
+                PCWSTR::from_raw(class_name_wide.as_ptr()),
+                PCWSTR::from_raw(title_wide.as_ptr()),
+                WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                width.max(MIN_WINDOW_WIDTH),
+                height.max(MIN_WINDOW_HEIGHT),
+                None,
+                None,
+                Some(hinstance),
+                None,
+            )
+        }
+        .map_err(|e| {
+            // SAFETY: Roll back class registration if window creation fails.
+            unsafe {
+                let _ =
+                    UnregisterClassW(PCWSTR::from_raw(class_name_wide.as_ptr()), Some(hinstance));
+            }
+            format!("CreateWindowExW(ui) failed: {e}")
+        })?;
+
+        let state_ptr = (&*state) as *const UiWindowState as isize;
+        // SAFETY: `state` is heap-boxed and remains valid until after `DestroyWindow` in `Drop`.
+        unsafe {
+            let _ = SetWindowLongPtrW(hwnd, GWLP_USERDATA, state_ptr);
+        }
+
+        apply_windows11_frame_styling(hwnd);
+        // Only now is it known which display Windows picked, and so which scaling applies.
+        fit_window_to_display(hwnd, width, height);
+
+        // Attach high-DPI custom logo icons to both titlebar (`ICON_SMALL`) and taskbar/Alt-Tab (`ICON_BIG`).
+        if let Some(ref big) = icon_big {
+            // SAFETY: `hwnd` is live and `big.0` lives inside `UiWindow` for its entire lifetime.
+            unsafe {
+                let _ = SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    Some(WPARAM(ICON_BIG as usize)),
+                    Some(LPARAM(big.0.0 as isize)),
+                );
+            }
+        }
+        if let Some(ref small) = icon_small {
+            // SAFETY: `hwnd` is live and `small.0` lives inside `UiWindow` for its entire lifetime.
+            unsafe {
+                let _ = SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    Some(WPARAM(ICON_SMALL as usize)),
+                    Some(LPARAM(small.0.0 as isize)),
+                );
+            }
+        }
+
+        let win = Self {
+            hwnd,
+            hinstance,
+            class_name_wide,
+            _icon_big: icon_big,
+            _icon_small: icon_small,
+            state,
+        };
+        let (cw, ch) = win.client_size();
+        win.state.last_size.set((cw, ch));
+        Ok(win)
+    }
+
+    /// Shows and focuses the window once the web UI has painted its first localized frame.
+    pub fn show(&self) {
+        // SAFETY: `self.hwnd` is a valid top-level window owned by `Self`.
+        unsafe {
+            let _ = ShowWindow(self.hwnd, SW_SHOW);
+            let _ = SetForegroundWindow(self.hwnd);
+        }
+        self.state.minimized.set(false);
+        self.state.needs_sync.set(true);
+    }
+
+    /// Registers a synchronous `WM_SIZE` callback so WebView2 resizes smoothly during modal edge drags.
+    pub fn set_live_resize_handler(&self, cb: Box<dyn Fn(u32, u32)>) {
+        *self.state.live_resize.borrow_mut() = Some(cb);
+    }
+
+    /// Clears the live resize callback before tearing down child WebView2 resources.
+    pub fn clear_live_resize_handler(&self) {
+        *self.state.live_resize.borrow_mut() = None;
+    }
+
+    /// Returns the raw Win32 `HWND` for modal child dialogs (e.g. folder picker).
+    #[must_use]
+    pub fn raw_hwnd(&self) -> HWND {
+        self.hwnd
+    }
+
+    /// Returns the physical client area `(width, height)` in pixels.
+    #[must_use]
+    pub fn client_size(&self) -> (u32, u32) {
+        let mut rect = RECT::default();
+        // SAFETY: `self.hwnd` is a valid live window owned by `Self`.
+        let ok = unsafe { GetClientRect(self.hwnd, &mut rect) }.is_ok();
+        if ok {
+            (
+                (rect.right - rect.left).max(1) as u32,
+                (rect.bottom - rect.top).max(1) as u32,
+            )
+        } else {
+            self.state.last_size.get()
+        }
+    }
+
+    /// Returns `true` if the window is currently minimized (`IsIconic`) to the taskbar.
+    #[must_use]
+    pub fn is_minimized(&self) -> bool {
+        // SAFETY: `IsIconic` queries the authoritative OS minimized state on our live `HWND`.
+        unsafe { IsIconic(self.hwnd).as_bool() }
+    }
+
+    /// Restores (only if minimized) and brings this window to the foreground without un-maximizing it.
+    pub fn focus(&self) {
+        // SAFETY: `self.hwnd` is a valid top-level window owned by `Self`.
+        unsafe {
+            if IsIconic(self.hwnd).as_bool() {
+                let _ = ShowWindow(self.hwnd, SW_RESTORE);
+            } else {
+                let _ = ShowWindow(self.hwnd, SW_SHOW);
+            }
+            let _ = SetForegroundWindow(self.hwnd);
+        }
+        self.state.minimized.set(false);
+        self.state.needs_sync.set(true);
+    }
+
+    /// Pumps all pending Win32 messages on the current thread (non-blocking).
+    pub fn pump_messages(&self) {
+        let mut msg = MSG::default();
+        // SAFETY: Standard thread-local non-blocking Win32 message pump for UI + WebView2.
+        unsafe {
+            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+    }
+
+    /// Minimizes the frameless window to the taskbar.
+    pub fn minimize(&self) {
+        // SAFETY: `self.hwnd` is a valid live top-level window owned by `Self`.
+        unsafe {
+            let _ = ShowWindow(self.hwnd, SW_MINIMIZE);
+        }
+    }
+
+    /// Maximizes the window when restored, or restores it when maximized.
+    pub fn toggle_maximize(&self) {
+        // SAFETY: `self.hwnd` is a valid live top-level window owned by `Self`.
+        unsafe {
+            if IsZoomed(self.hwnd).as_bool() {
+                let _ = ShowWindow(self.hwnd, SW_RESTORE);
+            } else {
+                let _ = ShowWindow(self.hwnd, SW_MAXIMIZE);
+            }
+        }
+    }
+
+    /// Asks the application to close (or hide to tray) through the normal close flow.
+    pub fn request_close(&self) {
+        self.state.close_requested.set(true);
+    }
+
+    /// Starts a native resize loop from the given edge (`left`, `right`, `top`, `bottom`, or corners).
+    pub fn begin_resize(&self, edge: &str) {
+        let code = match edge {
+            "top" => HTTOP,
+            "bottom" => HTBOTTOM,
+            "left" => HTLEFT,
+            "right" => HTRIGHT,
+            "top-left" => HTTOPLEFT,
+            "top-right" => HTTOPRIGHT,
+            "bottom-left" => HTBOTTOMLEFT,
+            "bottom-right" => HTBOTTOMRIGHT,
+            _ => return,
+        };
+        // SAFETY: `self.hwnd` is a live top-level window; releasing capture and sending the
+        // non-client button-down message hands the edge drag to the system resize loop.
+        unsafe {
+            let _ = ReleaseCapture();
+            let _ = SendMessageW(
+                self.hwnd,
+                WM_NCLBUTTONDOWN,
+                Some(WPARAM(code as usize)),
+                Some(LPARAM(0)),
+            );
+        }
+    }
+
+    /// Begins a native caption drag (used as a fallback; Windows normally drags via `HTCAPTION`).
+    pub fn begin_drag(&self) {
+        // SAFETY: `self.hwnd` is a live top-level window; releasing capture and sending the
+        // non-client button-down message hands the drag to the system move loop.
+        unsafe {
+            let _ = ReleaseCapture();
+            let _ = SendMessageW(
+                self.hwnd,
+                WM_NCLBUTTONDOWN,
+                Some(WPARAM(HTCAPTION as usize)),
+                Some(LPARAM(0)),
+            );
+        }
+    }
+
+    /// Returns `true` if the user clicked the window close button (`WM_CLOSE`).
+    #[must_use]
+    pub fn take_close_requested(&self) -> bool {
+        self.state.close_requested.replace(false)
+    }
+
+    /// Returns the authoritative current [`WindowSyncEvent`] (`Minimized` or `VisibleSized(w, h)`)
+    /// so the caller can reconcile WebView2 visibility and bounds level-triggered without ever
+    /// missing a minimize, restore, maximize, Aero Snap, or `Win+D` transition.
+    #[must_use]
+    pub fn current_sync_state(&self) -> WindowSyncEvent {
+        let _ = self.state.needs_sync.replace(false);
+        if self.is_minimized() {
+            WindowSyncEvent::Minimized
+        } else {
+            let mut rect = RECT::default();
+            // SAFETY: `self.hwnd` is a valid live window owned by `Self`.
+            let ok = unsafe { GetClientRect(self.hwnd, &mut rect) }.is_ok();
+            let w = if ok {
+                (rect.right - rect.left).max(0) as u32
+            } else {
+                0
+            };
+            let h = if ok {
+                (rect.bottom - rect.top).max(0) as u32
+            } else {
+                0
+            };
+            if w == 0 || h == 0 {
+                WindowSyncEvent::Minimized
+            } else {
+                self.state.last_size.set((w, h));
+                WindowSyncEvent::VisibleSized(w, h)
+            }
+        }
+    }
+}
+
+/// Drains all pending Win32 messages on the current UI thread even when no top-level window is
+/// open (closed to system tray), preventing stale queued messages from starving
+/// [`wait_for_ui_messages_or_event`] or spinning the tray loop.
+pub fn pump_thread_messages() {
+    let mut msg = MSG::default();
+    // SAFETY: Standard thread-local non-blocking Win32 message pump.
+    unsafe {
+        while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            let _ = TranslateMessage(&msg);
+            let _ = DispatchMessageW(&msg);
+        }
+    }
+}
+
+/// Sleeps efficiently until either a Win32 UI/tray message arrives or `timeout_ms` elapses.
+///
+/// Delivers 0 ms input/resize responsiveness with near-0% idle CPU usage.
+pub fn wait_for_ui_messages(timeout_ms: u32) {
+    let _ = wait_for_ui_messages_or_event(timeout_ms, None);
+}
+
+/// Sleeps efficiently until a Win32 UI/tray message arrives, `wake_event` is signaled (e.g.
+/// by a duplicate launch of `daiblos.exe`), or `timeout_ms` elapses. Returns `true` when
+/// `wake_event` was signaled.
+pub fn wait_for_ui_messages_or_event(
+    timeout_ms: u32,
+    wake_event: Option<windows::Win32::Foundation::HANDLE>,
+) -> bool {
+    if let Some(ev) = wake_event
+        && !ev.is_invalid()
+    {
+        // Poll the auto-reset event non-blockingly first so a queued Win32 message can never
+        // mask an already-signaled duplicate-launch activation event.
+        // SAFETY: `ev` is a valid kernel event handle owned by `SingleInstanceGuard`.
+        if unsafe { WaitForSingleObject(ev, 0) } == WAIT_OBJECT_0 {
+            return true;
+        }
+        let handles = [ev];
+        // SAFETY: `ev` is a valid kernel event handle passed in a 1-element slice.
+        let res = unsafe {
+            MsgWaitForMultipleObjectsEx(
+                Some(&handles),
+                timeout_ms,
+                QS_ALLINPUT,
+                MWMO_INPUTAVAILABLE,
+            )
+        };
+        if res == WAIT_OBJECT_0 {
+            return true;
+        }
+        // Re-check once after wakeup in case both a message and the event arrived together.
+        // SAFETY: `ev` is a valid kernel event handle owned by `SingleInstanceGuard`.
+        return unsafe { WaitForSingleObject(ev, 0) } == WAIT_OBJECT_0;
+    }
+    // SAFETY: `MsgWaitForMultipleObjectsEx` with 0 kernel handles safely sleeps on the thread message queue.
+    unsafe {
+        let _ = MsgWaitForMultipleObjectsEx(None, timeout_ms, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    false
+}
+
+/// Opens a native Windows File Explorer dialog (`IFileOpenDialog`) filtered to wallpaper files
+/// (videos, GIFs, images, HTML web wallpapers, applications, and `.pkg` scenes).
+#[must_use]
+pub fn pick_wallpaper_file_dialog(owner: Option<HWND>, language: &str) -> Option<PathBuf> {
+    let title_wide = encode_wide(tr_or(
+        language,
+        "dialog.importFileTitle",
+        "Import Wallpaper File",
+    ));
+    let f_all_n = encode_wide(tr_or(
+        language,
+        "dialog.filter.all",
+        "All Supported Wallpapers",
+    ));
+    let f_all_s = encode_wide(
+        "*.mp4;*.mkv;*.webm;*.mov;*.avi;*.m4v;*.wmv;*.gif;*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.html;*.htm;*.exe;*.pkg;*.json;*.zip;*.7z",
+    );
+    let f_vid_n = encode_wide(tr_or(
+        language,
+        "dialog.filter.video",
+        "Video & GIF (*.mp4, *.mkv, *.webm, *.gif)",
+    ));
+    let f_vid_s = encode_wide("*.mp4;*.mkv;*.webm;*.mov;*.avi;*.m4v;*.wmv;*.gif");
+    let f_img_n = encode_wide(tr_or(
+        language,
+        "dialog.filter.images",
+        "Images (*.png, *.jpg, *.webp)",
+    ));
+    let f_img_s = encode_wide("*.png;*.jpg;*.jpeg;*.webp;*.bmp");
+    let f_web_n = encode_wide(tr_or(
+        language,
+        "dialog.filter.web",
+        "Web & Application (*.html, *.exe)",
+    ));
+    let f_web_s = encode_wide("*.html;*.htm;*.exe");
+    let f_scn_n = encode_wide(tr_or(
+        language,
+        "dialog.filter.scene",
+        "Wallpaper Engine Scene (project.json, *.pkg)",
+    ));
+    let f_scn_s = encode_wide("project.json;*.pkg;scene.json");
+    let f_l2d_n = encode_wide(tr_or(
+        language,
+        "dialog.filter.live2d",
+        "Live2D Cubism Model (*.model3.json)",
+    ));
+    let f_l2d_s = encode_wide("*.model3.json");
+    let f_arc_n = encode_wide(tr_or(
+        language,
+        "dialog.filter.archives",
+        "Wallpaper & Live2D Archives (*.zip, *.7z)",
+    ));
+    let f_arc_s = encode_wide("*.zip;*.7z");
+
+    let filters = [
+        COMDLG_FILTERSPEC {
+            pszName: PCWSTR::from_raw(f_all_n.as_ptr()),
+            pszSpec: PCWSTR::from_raw(f_all_s.as_ptr()),
+        },
+        COMDLG_FILTERSPEC {
+            pszName: PCWSTR::from_raw(f_vid_n.as_ptr()),
+            pszSpec: PCWSTR::from_raw(f_vid_s.as_ptr()),
+        },
+        COMDLG_FILTERSPEC {
+            pszName: PCWSTR::from_raw(f_img_n.as_ptr()),
+            pszSpec: PCWSTR::from_raw(f_img_s.as_ptr()),
+        },
+        COMDLG_FILTERSPEC {
+            pszName: PCWSTR::from_raw(f_web_n.as_ptr()),
+            pszSpec: PCWSTR::from_raw(f_web_s.as_ptr()),
+        },
+        COMDLG_FILTERSPEC {
+            pszName: PCWSTR::from_raw(f_scn_n.as_ptr()),
+            pszSpec: PCWSTR::from_raw(f_scn_s.as_ptr()),
+        },
+        COMDLG_FILTERSPEC {
+            pszName: PCWSTR::from_raw(f_l2d_n.as_ptr()),
+            pszSpec: PCWSTR::from_raw(f_l2d_s.as_ptr()),
+        },
+        COMDLG_FILTERSPEC {
+            pszName: PCWSTR::from_raw(f_arc_n.as_ptr()),
+            pszSpec: PCWSTR::from_raw(f_arc_s.as_ptr()),
+        },
+    ];
+
+    // SAFETY: Caller runs on an STA COM-initialized UI thread; all UTF-16 buffers outlive `SetFileTypes`.
+    unsafe {
+        let dialog: IFileOpenDialog =
+            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let opts = dialog.GetOptions().ok()?;
+        let _ =
+            dialog.SetOptions(opts | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+        let _ = dialog.SetTitle(PCWSTR::from_raw(title_wide.as_ptr()));
+        let _ = dialog.SetFileTypes(&filters);
+        dialog.Show(owner).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let raw_pwstr = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path_str = raw_pwstr.to_string().ok();
+        CoTaskMemFree(Some(raw_pwstr.0.cast()));
+        path_str.map(PathBuf::from)
+    }
+}
+
+/// Opens a native Windows 11 File Explorer folder picker dialog (`IFileOpenDialog` + `FOS_PICKFOLDERS`).
+#[must_use]
+pub fn pick_folder_dialog(owner: Option<HWND>, title: &str) -> Option<PathBuf> {
+    // SAFETY: Caller runs on an STA COM-initialized UI thread; COM interfaces release on drop.
+    unsafe {
+        let dialog: IFileOpenDialog =
+            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let opts = dialog.GetOptions().ok()?;
+        let _ = dialog.SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+        let title_wide = encode_wide(title);
+        let _ = dialog.SetTitle(PCWSTR::from_raw(title_wide.as_ptr()));
+        dialog.Show(owner).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let raw_pwstr = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path_str = raw_pwstr.to_string().ok();
+        CoTaskMemFree(Some(raw_pwstr.0.cast()));
+        path_str.map(PathBuf::from)
+    }
+}
+
+/// Reads the user's real Windows 10/11 system accent color from DWM and derives a high-contrast
+/// dark-mode WinUI 3 palette (falling back to Windows 11's signature `#60cdff` sky accent).
+#[must_use]
+pub fn read_windows_accent_palette() -> WindowsAccentPalette {
+    let mut color: u32 = 0;
+    let mut opaque = BOOL(0);
+    // SAFETY: `DwmGetColorizationColor` writes ARGB colorization into local stack variables.
+    let ok = unsafe { DwmGetColorizationColor(&mut color, &mut opaque) }.is_ok();
+    if ok {
+        let r = ((color >> 16) & 0xFF) as f32;
+        let g = ((color >> 8) & 0xFF) as f32;
+        let b = (color & 0xFF) as f32;
+        // Skip muddy near-gray or near-black accents so dark-mode UI remains crisp.
+        let max_c = r.max(g).max(b);
+        let min_c = r.min(g).min(b);
+        if max_c - min_c >= 24.0 && max_c >= 48.0 {
+            return build_dark_mode_accent(r, g, b);
+        }
+    }
+    WindowsAccentPalette {
+        base: "#60cdff".to_string(),
+        hover: "#7ad6ff".to_string(),
+        subtle: "rgba(96, 205, 255, 0.14)".to_string(),
+        text_on_accent: "#081018".to_string(),
+    }
+}
+
+fn build_dark_mode_accent(r: f32, g: f32, b: f32) -> WindowsAccentPalette {
+    // Lift dark-mode accent luminance toward WinUI 3's `SystemAccentColorLight2` (~0.62–0.78).
+    let luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0;
+    let lift = if luma < 0.58 {
+        ((0.64 - luma) / (1.0 - luma).max(0.05)).clamp(0.0, 0.55)
+    } else {
+        0.0
+    };
+    let lr = (r + (255.0 - r) * lift).round().clamp(0.0, 255.0) as u8;
+    let lg = (g + (255.0 - g) * lift).round().clamp(0.0, 255.0) as u8;
+    let lb = (b + (255.0 - b) * lift).round().clamp(0.0, 255.0) as u8;
+
+    let hr = (lr as f32 + (255.0 - lr as f32) * 0.14).round().min(255.0) as u8;
+    let hg = (lg as f32 + (255.0 - lg as f32) * 0.14).round().min(255.0) as u8;
+    let hb = (lb as f32 + (255.0 - lb as f32) * 0.14).round().min(255.0) as u8;
+
+    let final_luma = (0.2126 * lr as f32 + 0.7152 * lg as f32 + 0.0722 * lb as f32) / 255.0;
+    let text_on_accent = if final_luma > 0.52 {
+        "#0b0d10".to_string()
+    } else {
+        "#ffffff".to_string()
+    };
+
+    WindowsAccentPalette {
+        base: format!("#{lr:02x}{lg:02x}{lb:02x}"),
+        hover: format!("#{hr:02x}{hg:02x}{hb:02x}"),
+        subtle: format!("rgba({lr}, {lg}, {lb}, 0.15)"),
+        text_on_accent,
+    }
+}
+
+impl HasWindowHandle for UiWindow {
+    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+        let raw_hwnd = NonZeroIsize::new(self.hwnd.0 as isize).ok_or(HandleError::Unavailable)?;
+        let mut handle = Win32WindowHandle::new(raw_hwnd);
+        handle.hinstance = NonZeroIsize::new(self.hinstance.0 as isize);
+        // SAFETY: `self.hwnd` remains valid for the entire lifetime of `&self`.
+        Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(handle)) })
+    }
+}
+
+impl Drop for UiWindow {
+    fn drop(&mut self) {
+        // SAFETY: Clear `GWLP_USERDATA` before destroying the window so `ui_wnd_proc` never
+        // dereferences `self.state` during teardown, then destroy the window and class.
+        unsafe {
+            let _ = SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, 0);
+            let _ = DestroyWindow(self.hwnd);
+            let _ = UnregisterClassW(
+                PCWSTR::from_raw(self.class_name_wide.as_ptr()),
+                Some(self.hinstance),
+            );
+        }
+    }
+}
+
+fn apply_windows11_frame_styling(hwnd: HWND) {
+    let dark = BOOL(1);
+    let corner = DWMWCP_ROUND_VAL;
+    let backdrop = DWMSBT_MAINWINDOW_VAL;
+    // `#202020` in Win32 COLORREF (0x00BBGGRR) matching authentic Windows 11 dark Mica chrome.
+    let caption_color: u32 = 0x0020_2020;
+    let border_color: u32 = 0x0038_3838;
+    // SAFETY: DWM ignores unsupported attributes cleanly on Windows 10 builds.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            std::ptr::from_ref(&dark).cast(),
+            size_of::<BOOL>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            std::ptr::from_ref(&corner).cast(),
+            size_of::<u32>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            std::ptr::from_ref(&backdrop).cast(),
+            size_of::<u32>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_CAPTION_COLOR,
+            std::ptr::from_ref(&caption_color).cast(),
+            size_of::<u32>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            std::ptr::from_ref(&border_color).cast(),
+            size_of::<u32>() as u32,
+        );
+    }
+}
+
+unsafe extern "system" fn ui_wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    // SAFETY: `GWLP_USERDATA` points to `Box<UiWindowState>` while `UiWindow` is alive.
+    let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const UiWindowState;
+    if !ptr.is_null() {
+        // SAFETY: Pointer is cleared in `UiWindow::drop` before deallocation.
+        let state = unsafe { &*ptr };
+        match msg {
+            WM_NCCALCSIZE => {
+                // Frameless window: the web UI provides its own titlebar and traffic lights.
+                if wparam.0 != 0 {
+                    return LRESULT(0);
+                }
+            }
+            WM_NCHITTEST => {
+                if !state.minimized.get() {
+                    let mut rect = RECT::default();
+                    // SAFETY: `hwnd` is live; query its screen rectangle for hit-testing.
+                    unsafe {
+                        let _ = GetWindowRect(hwnd, &mut rect);
+                    }
+                    let x = (lparam.0 & 0xFFFF) as i16 as i32;
+                    let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+                    // SAFETY: `hwnd` is a live window while its window procedure runs.
+                    let dpi = unsafe { GetDpiForWindow(hwnd) };
+                    let edge = scale_for_dpi(7, dpi);
+                    let caption_h = scale_for_dpi(44, dpi);
+                    let traffic_w = scale_for_dpi(88, dpi);
+                    // SAFETY: `IsZoomed` queries the maximized state of the live window handle.
+                    let maximized = unsafe { IsZoomed(hwnd).as_bool() };
+                    if !maximized {
+                        let left = x < rect.left + edge;
+                        let right = x >= rect.right - edge;
+                        let top = y < rect.top + edge;
+                        let bottom = y >= rect.bottom - edge;
+                        let hit = if top && left {
+                            HTTOPLEFT
+                        } else if top && right {
+                            HTTOPRIGHT
+                        } else if bottom && left {
+                            HTBOTTOMLEFT
+                        } else if bottom && right {
+                            HTBOTTOMRIGHT
+                        } else if left {
+                            HTLEFT
+                        } else if right {
+                            HTRIGHT
+                        } else if top {
+                            HTTOP
+                        } else if bottom {
+                            HTBOTTOM
+                        } else {
+                            HTCLIENT
+                        };
+                        if hit != HTCLIENT {
+                            return LRESULT(hit as isize);
+                        }
+                    }
+                    // The custom titlebar strip is a native caption (drag, double-click, Aero Snap)
+                    // except for the traffic-light buttons on the left.
+                    if y >= rect.top
+                        && y < rect.top + caption_h
+                        && x >= rect.left
+                        && x < rect.right - traffic_w
+                    {
+                        return LRESULT(HTCAPTION as isize);
+                    }
+                }
+                return LRESULT(HTCLIENT as isize);
+            }
+            WM_CLOSE => {
+                state.close_requested.set(true);
+                return LRESULT(0);
+            }
+            WM_SIZE => {
+                let kind = wparam.0 as u32;
+                if kind == SIZE_MINIMIZED {
+                    state.minimized.set(true);
+                    state.needs_sync.set(true);
+                } else if kind == SIZE_RESTORED || kind == SIZE_MAXIMIZED {
+                    state.minimized.set(false);
+                    let w = (lparam.0 & 0xFFFF) as u32;
+                    let h = ((lparam.0 >> 16) & 0xFFFF) as u32;
+                    if w > 0 && h > 0 {
+                        state.last_size.set((w, h));
+                        if let Ok(cb) = state.live_resize.try_borrow()
+                            && let Some(ref f) = *cb
+                        {
+                            f(w, h);
+                        }
+                    }
+                    state.needs_sync.set(true);
+                }
+            }
+            WM_ACTIVATE => {
+                if (wparam.0 & 0xFFFF) != WA_INACTIVE && !state.minimized.get() {
+                    state.needs_sync.set(true);
+                }
+            }
+            WM_SETFOCUS | WM_EXITSIZEMOVE => {
+                if !state.minimized.get() {
+                    state.needs_sync.set(true);
+                }
+            }
+            WM_DPICHANGED => {
+                let suggested = lparam.0 as *const RECT;
+                if !suggested.is_null() {
+                    let (min_w, min_h) = min_window_size(hwnd);
+                    // SAFETY: Windows guarantees `lparam` points to the suggested scaled `RECT`.
+                    unsafe {
+                        let r = *suggested;
+                        let _ = SetWindowPos(
+                            hwnd,
+                            None,
+                            r.left,
+                            r.top,
+                            (r.right - r.left).max(min_w),
+                            (r.bottom - r.top).max(min_h),
+                            SWP_NOZORDER | SWP_NOACTIVATE,
+                        );
+                    }
+                }
+                state.needs_sync.set(true);
+                return LRESULT(0);
+            }
+            WM_GETMINMAXINFO => {
+                let info = lparam.0 as *mut MINMAXINFO;
+                if !info.is_null() {
+                    let (min_w, min_h) = min_window_size(hwnd);
+                    // SAFETY: Windows guarantees `lparam` points to a valid `MINMAXINFO` struct.
+                    unsafe {
+                        (*info).ptMinTrackSize.x = min_w;
+                        (*info).ptMinTrackSize.y = min_h;
+                        // Frameless windows must maximize to the monitor work area explicitly so
+                        // the taskbar remains visible and focus borders are not clipped.
+                        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                        let mut mi = MONITORINFO {
+                            cbSize: size_of::<MONITORINFO>() as u32,
+                            ..Default::default()
+                        };
+                        if GetMonitorInfoW(monitor, &mut mi).as_bool() {
+                            (*info).ptMaxPosition.x = mi.rcWork.left - mi.rcMonitor.left;
+                            (*info).ptMaxPosition.y = mi.rcWork.top - mi.rcMonitor.top;
+                            (*info).ptMaxSize.x = mi.rcWork.right - mi.rcWork.left;
+                            (*info).ptMaxSize.y = mi.rcWork.bottom - mi.rcWork.top;
+                        }
+                    }
+                    return LRESULT(0);
+                }
+            }
+            _ => {}
+        }
+    }
+    // SAFETY: Standard Win32 fallback procedure.
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+}
+
+/// Scales a length given for 100% display scaling to `dpi`.
+fn scale_for_dpi(length: i32, dpi: u32) -> i32 {
+    let base = i64::from(BASE_DPI);
+    let scaled = (i64::from(length) * i64::from(dpi.max(BASE_DPI)) + base / 2) / base;
+    i32::try_from(scaled).unwrap_or(i32::MAX)
+}
+
+/// `width` x `height` scaled to `dpi`, but never larger than the `work` area.
+fn scaled_window_size(width: i32, height: i32, dpi: u32, work: RECT) -> (i32, i32) {
+    (
+        scale_for_dpi(width, dpi).min((work.right - work.left).max(1)),
+        scale_for_dpi(height, dpi).min((work.bottom - work.top).max(1)),
+    )
+}
+
+/// Centres a window of `size` inside the display `work` area (without the taskbar).
+fn centered_in_work_area(size: (i32, i32), work: RECT) -> RECT {
+    let left = work.left + ((work.right - work.left) - size.0) / 2;
+    let top = work.top + ((work.bottom - work.top) - size.1) / 2;
+    RECT {
+        left,
+        top,
+        right: left + size.0,
+        bottom: top + size.1,
+    }
+}
+
+/// The DPI of `hwnd` and the work area (without the taskbar) of the display it is on.
+fn window_display(hwnd: HWND) -> Option<(u32, RECT)> {
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `hwnd` is a live window, and `info` is writable with `cbSize` set.
+    unsafe {
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        GetMonitorInfoW(monitor, &mut info)
+            .as_bool()
+            .then(|| (GetDpiForWindow(hwnd), info.rcWork))
+    }
+}
+
+/// The smallest size `hwnd` may have on its display, in physical pixels.
+fn min_window_size(hwnd: HWND) -> (i32, i32) {
+    window_display(hwnd).map_or((MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT), |(dpi, work)| {
+        scaled_window_size(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT, dpi, work)
+    })
+}
+
+/// Gives a new window its size at its display's scaling and centres it on that display.
+fn fit_window_to_display(hwnd: HWND, width: i32, height: i32) {
+    let Some((dpi, work)) = window_display(hwnd) else {
+        return;
+    };
+    let size = scaled_window_size(
+        width.max(MIN_WINDOW_WIDTH),
+        height.max(MIN_WINDOW_HEIGHT),
+        dpi,
+        work,
+    );
+    let r = centered_in_work_area(size, work);
+    // SAFETY: `hwnd` is a live window created by this thread.
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            r.left,
+            r.top,
+            size.0,
+            size.1,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+    }
+}
+
+fn encode_wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn derives_readable_dark_mode_accent_palette() {
+        let p = build_dark_mode_accent(0.0, 120.0, 212.0);
+        assert!(p.base.starts_with('#') && p.base.len() == 7);
+        assert!(p.hover.starts_with('#') && p.hover.len() == 7);
+        assert!(p.subtle.starts_with("rgba("));
+        let sys = read_windows_accent_palette();
+        assert!(sys.base.starts_with('#'));
+        let icon = OwnedIcon::from_png(APP_LOGO_PNG, 32);
+        assert!(icon.is_some());
+    }
+
+    fn area(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
+        RECT {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    #[test]
+    fn window_size_follows_the_display_scaling() {
+        let work = area(0, 0, 3840, 2100);
+        assert_eq!(scaled_window_size(1360, 860, 96, work), (1360, 860));
+        assert_eq!(scaled_window_size(1360, 860, 144, work), (2040, 1290));
+        assert_eq!(scaled_window_size(1360, 860, 168, work), (2380, 1505));
+        // A DPI that could not be read counts as 100%.
+        assert_eq!(scaled_window_size(1360, 860, 0, work), (1360, 860));
+    }
+
+    #[test]
+    fn window_size_never_exceeds_the_work_area() {
+        let work = area(0, 0, 1920, 1032);
+        assert_eq!(scaled_window_size(1360, 860, 192, work), (1920, 1032));
+        assert_eq!(scaled_window_size(960, 640, 192, work), (1920, 1032));
+    }
+
+    #[test]
+    fn window_is_centred_in_its_work_area() {
+        let work = area(-1920, 0, 0, 1040);
+        let centred = centered_in_work_area((1360, 860), work);
+        assert_eq!(centred, area(-1640, 90, -280, 950));
+        let primary = area(0, 0, 1920, 1032);
+        let centred = centered_in_work_area((1360, 860), primary);
+        assert_eq!(centred, area(280, 86, 1640, 946));
+    }
+}

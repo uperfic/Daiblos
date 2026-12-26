@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Daiblos">
+  <defs>
+    <clipPath id="tile"><rect width="256" height="256" rx="54"/></clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070d2b"/><stop offset="0.3" stop-color="#1d2254"/>
+      <stop offset="0.55" stop-color="#593478"/><stop offset="0.73" stop-color="#c9576d"/>
+      <stop offset="0.86" stop-color="#ff9e68"/><stop offset="1" stop-color="#ffd08a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe3a0" stop-opacity="0.85"/>
+      <stop offset="0.45" stop-color="#ff9c68" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#ff8a66" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="petalGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd28a" stop-opacity="0.48"/>
+      <stop offset="0.55" stop-color="#ff9a78" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ff9a78" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#73538f"/><stop offset="1" stop-color="#493d76"/>
+    </linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34386e"/><stop offset="1" stop-color="#1e2554"/>
+    </linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#18224b"/><stop offset="1" stop-color="#070d25"/>
+    </linearGradient>
+    <linearGradient id="petalOuter" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#33277d"/><stop offset="0.46" stop-color="#8d3f9f"/>
+      <stop offset="0.8" stop-color="#e85e80"/><stop offset="1" stop-color="#ff9a7a"/>
+    </linearGradient>
+    <linearGradient id="petalInner" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#d85f49"/><stop offset="0.5" stop-color="#ffb765"/>
+      <stop offset="1" stop-color="#fff2c2"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="0.38" cy="0.34" r="0.7">
+      <stop offset="0" stop-color="#fffbe9"/><stop offset="0.55" stop-color="#ffe7a3"/>
+      <stop offset="1" stop-color="#ffb45c"/>
+    </radialGradient>
+    <radialGradient id="orbGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff0b8" stop-opacity="0.9"/>
+      <stop offset="0.45" stop-color="#ffb765" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#ff9a5c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#050818" stop-opacity="0.3"/>
+    </linearGradient>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#040816" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="url(#sky)"/>
+    <g fill="#fff8e8">
+      <circle cx="26" cy="43" r="1.6" opacity="0.85"/><circle cx="57" cy="28" r="1.0" opacity="0.65"/>
+      <circle cx="92" cy="42" r="1.1" opacity="0.55"/><circle cx="223" cy="39" r="1.5" opacity="0.8"/>
+      <circle cx="194" cy="24" r="0.9" opacity="0.55"/><circle cx="238" cy="76" r="1.1" opacity="0.55"/>
+      <circle cx="22" cy="92" r="1.2" opacity="0.5"/><circle cx="166" cy="49" r="1.0" opacity="0.45"/>
+    </g>
+    <circle cx="128" cy="166" r="78" fill="url(#glow)"/>
+    <path d="M0 197 L30 166 L62 185 L96 154 L130 179 L164 156 L198 183 L228 161 L256 178 L256 256 L0 256 Z" fill="url(#far)"/>
+    <path d="M0 218 L40 186 L80 209 L120 182 L160 209 L200 186 L256 209 L256 256 L0 256 Z" fill="url(#mid)"/>
+    <path d="M0 240 L48 219 L96 234 L144 217 L192 234 L256 217 L256 256 L0 256 Z" fill="url(#near)"/>
+    <circle cx="128" cy="124" r="76" fill="url(#petalGlow)"/>
+    <g fill="#ffe3a0">
+      <circle cx="48" cy="148" r="2.4" opacity="0.7"/><circle cx="210" cy="116" r="2.0" opacity="0.6"/>
+      <circle cx="76" cy="76" r="1.8" opacity="0.55"/><circle cx="190" cy="70" r="2.2" opacity="0.65"/>
+      <circle cx="56" cy="112" r="1.4" opacity="0.5"/><circle cx="204" cy="158" r="1.6" opacity="0.5"/>
+    </g>
+    <g filter="url(#drop)"><ellipse cx="0" cy="-32.0" rx="15.0" ry="30.0" fill="url(#petalOuter)" transform="translate(128 124) rotate(0.0)"/><ellipse cx="0" cy="-32.0" rx="15.0" ry="30.0" fill="url(#petalOuter)" transform="translate(128 124) rotate(45.0)"/><ellipse cx="0" cy="-32.0" rx="15.0" ry="30.0" fill="url(#petalOuter)" transform="translate(128 124) rotate(90.0)"/><ellipse cx="0" cy="-32.0" rx="15.0" ry="30.0" fill="url(#petalOuter)" transform="translate(128 124) rotate(135.0)"/><ellipse cx="0" cy="-32.0" rx="15.0" ry="30.0" fill="url(#petalOuter)" transform="translate(128 124) rotate(180.0)"/><ellipse cx="0" cy="-32.0" rx="15.0" ry="30.0" fill="url(#petalOuter)" transform="translate(128 124) rotate(225.0)"/><ellipse cx="0" cy="-32.0" rx="15.0" ry="30.0" fill="url(#petalOuter)" transform="translate(128 124) rotate(270.0)"/><ellipse cx="0" cy="-32.0" rx="15.0" ry="30.0" fill="url(#petalOuter)" transform="translate(128 124) rotate(315.0)"/><ellipse cx="0" cy="-20.0" rx="12.0" ry="24.0" fill="url(#petalInner)" transform="translate(128 124) rotate(22.5)"/><ellipse cx="0" cy="-20.0" rx="12.0" ry="24.0" fill="url(#petalInner)" transform="translate(128 124) rotate(67.5)"/><ellipse cx="0" cy="-20.0" rx="12.0" ry="24.0" fill="url(#petalInner)" transform="translate(128 124) rotate(112.5)"/><ellipse cx="0" cy="-20.0" rx="12.0" ry="24.0" fill="url(#petalInner)" transform="translate(128 124) rotate(157.5)"/><ellipse cx="0" cy="-20.0" rx="12.0" ry="24.0" fill="url(#petalInner)" transform="translate(128 124) rotate(202.5)"/><ellipse cx="0" cy="-20.0" rx="12.0" ry="24.0" fill="url(#petalInner)" transform="translate(128 124) rotate(247.5)"/><ellipse cx="0" cy="-20.0" rx="12.0" ry="24.0" fill="url(#petalInner)" transform="translate(128 124) rotate(292.5)"/><ellipse cx="0" cy="-20.0" rx="12.0" ry="24.0" fill="url(#petalInner)" transform="translate(128 124) rotate(337.5)"/></g>
+    <circle cx="128" cy="124" r="32" fill="url(#orbGlow)"/>
+    <circle cx="128" cy="124" r="13" fill="url(#orb)"/>
+    <ellipse cx="124" cy="119" rx="4.5" ry="3.2" fill="#ffffff" opacity="0.55"/>
+  </g>
+  <rect x="1.25" y="1.25" width="253.5" height="253.5" rx="52.75" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+</svg>

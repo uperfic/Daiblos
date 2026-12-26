@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.uperfic.Daiblos.Manager</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>daiblos</name>
+  <summary>Animated desktop wallpapers</summary>
+  <description>
+    <p>
+      daiblos plays scene, video, GIF, image and Live2D wallpapers behind the desktop
+      icons on Wayland. Linux support is experimental. On GNOME the bundled Shell extension
+      must be enabled, after logging out and back in once.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.uperfic.Daiblos.Manager.desktop</launchable>
+  <url type="homepage">https://github.com/uperfic/Daiblos</url>
+  <url type="bugtracker">https://github.com/uperfic/Daiblos/issues</url>
+  <developer id="io.github.uperfic.Daiblos">
+    <name>daiblos contributors</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

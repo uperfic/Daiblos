@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Id": "io.github.uperfic.Daiblos.wallpaper",
+        "Name": "Daiblos",
+        "Description": "Display a running daiblos wallpaper",
+        "Icon": "preferences-desktop-wallpaper",
+        "License": "GPL-3.0"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}
