@@ -12,7 +12,7 @@ use wry::http::{Request, Response, StatusCode, header};
 
 #[cfg(windows)]
 /// Custom URI scheme registered with WebView2 (`https://daiblos.localhost/...`).
-pub const WALLPAPER_PROTOCOL_SCHEME: &str = "frame";
+pub const WALLPAPER_PROTOCOL_SCHEME: &str = "daiblos";
 
 #[cfg(windows)]
 /// Builds the full entry URL for `relative_entry` (e.g. `"index.html"` -> `"https://daiblos.localhost/index.html"`).
