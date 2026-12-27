@@ -242,7 +242,7 @@ cargo run --release -p daiblos-tools -- list-library
 # 2. Launch Stray Feline by Workshop ID (now with white Solid baseline under audio bars + warm golden bloom + System Tray icon!) and save as default:
 cargo run --release -p daiblos-tools -- run-wallpaper 3085606089 --fps 30 --save
 
-# 3. Relaunch with ZERO arguments (automatically resumes your saved wallpaper from %LOCALAPPDATA%\daiblos\settings.json!):
+# 3. Relaunch with ZERO arguments (automatically resumes your saved wallpaper from %APPDATA%\daiblos\settings.json!):
 cargo run --release -p daiblos-tools -- run-wallpaper
 
 # 4. Inspect your saved configuration:
@@ -348,7 +348,7 @@ cargo build --release -p daiblos-tools -p daiblos-ui
 ```
 
 ### Checklist
-- [ ] **First-Run Setup Wizard**: Opens automatically on first launch (or via **Settings → Run Setup Wizard**). Verify Step 1 (Low/Medium/High/Ultra presets + 15/24/30/60 FPS pills), Step 2 (Pause & Startup toggles), Step 3 (Library & Steam WE detection summary), and that choices persist into `settings.json`.
+- [ ] **First-Run Setup Wizard**: Opens automatically on first launch (or via **Settings → Run Setup Wizard**). Verify Step 1 (Low/Medium/High/Ultra presets + 15/24/30/60 FPS pills), Step 2 (Pause & Startup toggles), Step 3 (Library & Steam WE detection summary + config folder path with Browse/Use default; default `%APPDATA%\daiblos` on Windows or XDG config on Linux), and that choices persist into the selected `settings.json` (custom folder survives relaunch and workers read the same config).
 - [ ] **Quality Settings (End-to-End)**: In **Settings → Graphics Quality & Performance**, switch presets (`Low / Medium / High / Ultra`) and individual knobs (`Render resolution 50/75/100%`, `Particle density 50/75/100%`, `Bloom`, `3D shadows`, `Reflections`, `SSAO`), click **Save & Apply**, and confirm the active Scene wallpaper reloads cleanly with lower/higher GPU footprint.
 - [ ] **Steam Workshop InfoBar**: Open **Discover → Steam Workshop** and verify the first-visit Windows 11 InfoBar clearly explains how Steam Workshop + original Wallpaper Engine ownership work, dismisses permanently via **Got it**, and re-opens via `?`.
 - [ ] **Keyless Free Discover Sources**: Test **Wallhaven (4K)** (search, sort, 4K+ filter, Hide Anime), **NASA Live** (Public Domain space timelapses), **Wikimedia Loops** (CC0 / Public Domain / CC-BY videos), and **Free Catalog**; click **Download & Apply** on an item and verify it downloads into `%LOCALAPPDATA%\daiblos\downloads\`, appears in **Installed**, and plays on the desktop.

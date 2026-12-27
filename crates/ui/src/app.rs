@@ -19,7 +19,7 @@ use daiblos_desktop_host::{
 };
 use daiblos_scene::{
     AppSettings, MONITOR_PLAYLIST_ALL, MONITOR_PLAYLIST_OFF, MonitorPlaylistConfig, YouTubeQuality,
-    is_single_wallpaper_project_dir, normalize_wallpaper_key,
+    is_single_wallpaper_project_dir, normalize_wallpaper_key, same_config_path,
     scan_wallpaper_library,
 };
 #[cfg(windows)]
@@ -92,7 +92,7 @@ pub struct UiAppConfig {
     pub auto_resume: bool,
     /// Optional time limit in seconds (useful for automated smoke tests).
     pub max_seconds: Option<u64>,
-    /// Override path for `settings.json` (defaults to `%LOCALAPPDATA%\daiblos\settings.json`,
+    /// Override path for `settings.json` (defaults to `%APPDATA%\daiblos\settings.json`,
     /// or `<exe dir>\config\settings.json` in portable mode).
     pub config_path: Option<PathBuf>,
 }
@@ -734,6 +734,9 @@ impl UiApp {
     pub fn start(config: UiAppConfig) -> Result<Self, String> {
         let _ = enable_per_monitor_dpi_awareness();
         let com = ComApartmentGuard::init_sta();
+        if config.config_path.is_none() {
+            AppSettings::migrate_legacy_default_path();
+        }
         let config_path = config
             .config_path
             .clone()
@@ -1843,6 +1846,9 @@ impl UiApp {
             status: self.supervisor.status(&self.settings),
             accent: self.accent.clone(),
             config_path: self.config_path.to_string_lossy().into_owned(),
+            default_config_path: AppSettings::base_default_path()
+                .to_string_lossy()
+                .into_owned(),
             app_version: CURRENT_VERSION.to_string(),
             we_installed: self.we_installed,
             is_portable_install: is_portable_install(),
@@ -1945,6 +1951,78 @@ impl UiApp {
             message,
         }));
         false
+    }
+
+    /// Saves settings into `dir/settings.json`, points the active config path at it, and removes
+    /// the previous settings file. An empty directory reverts to the platform default.
+    fn apply_config_dir(&mut self, requested_dir: &str) -> Result<(), String> {
+        let base = AppSettings::base_default_path();
+        let trimmed = requested_dir.trim();
+        let new_path = if trimmed.is_empty() {
+            base.clone()
+        } else {
+            PathBuf::from(trimmed).join("settings.json")
+        };
+        if new_path.to_str().is_none() {
+            let shown = new_path.display().to_string();
+            return Err(self.tr_ui_fmt(
+                "toast.pathNotUnicode",
+                "This name is not valid Unicode, so it cannot be added: {path}",
+                &[("path", shown.as_str())],
+            ));
+        }
+        self.settings.save(&new_path)?;
+        if same_config_path(&new_path, &base) {
+            AppSettings::clear_config_path_override()?;
+        } else {
+            AppSettings::set_config_path_override(&new_path)?;
+        }
+        let old_path = std::mem::replace(&mut self.config_path, new_path);
+        if !same_config_path(&old_path, &self.config_path) {
+            self.migrate_config_sibling_state(&old_path);
+            if old_path.is_file()
+                && let Err(err) = std::fs::remove_file(&old_path)
+            {
+                tracing::warn!(
+                    "failed to remove previous settings `{}`: {err}",
+                    old_path.display()
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// Carries sibling state (such as the wallpaper restore backup) to a newly selected
+    /// config folder so changing storage does not lose it.
+    fn migrate_config_sibling_state(&self, old_settings: &std::path::Path) {
+        let source = old_settings.with_file_name("static_wallpaper_backup.json");
+        let target = self.config_path.with_file_name("static_wallpaper_backup.json");
+        if !source.is_file() || target.exists() {
+            return;
+        }
+        if let Err(rename_err) = std::fs::rename(&source, &target)
+            && let Err(copy_err) = std::fs::copy(&source, &target)
+        {
+            tracing::warn!(
+                "failed to migrate `{}` to `{}`: {rename_err}; {copy_err}",
+                source.display(),
+                target.display()
+            );
+        }
+    }
+
+    fn push_config_dir_to_ui(&self, dir: &std::path::Path) {
+        let Some(ref session) = self.session else {
+            return;
+        };
+        let selected = dir.to_string_lossy();
+        let Ok(json) = serde_json::to_string(selected.as_ref()) else {
+            return;
+        };
+        let script = format!(
+            "window.__frameConfigDirChosen && window.__frameConfigDirChosen({json});"
+        );
+        let _ = session.webview.evaluate_script(&script);
     }
 
     fn handle_ipc(&mut self, req: UiRequest) {
@@ -2919,6 +2997,7 @@ impl UiApp {
                 start_with_windows,
                 sync_windows_wallpaper,
                 sync_windows_lockscreen,
+                config_dir,
             } => {
                 let old_sync_desktop = self.settings.sync_windows_wallpaper;
                 let old_sync_lockscreen = self.settings.sync_windows_lockscreen;
@@ -2978,7 +3057,10 @@ impl UiApp {
                 }
                 self.settings.onboarding_completed = true;
                 self.settings.sanitize();
-                let save_res = self.settings.save(&self.config_path);
+                let save_res = match config_dir.as_deref() {
+                    Some(dir) => self.apply_config_dir(dir),
+                    None => self.settings.save(&self.config_path),
+                };
                 let _ = self.supervisor.reload(&self.settings);
                 if old_sync_desktop && !self.settings.sync_windows_wallpaper {
                     self.supervisor.restore_static_desktop();
@@ -3212,6 +3294,12 @@ impl UiApp {
                         "dialog.selectWeAssets",
                         "Select Wallpaper Engine assets folder",
                     )
+                } else if target == "configDir" {
+                    tr_or(
+                        &language,
+                        "dialog.selectConfigFolder",
+                        "Select config folder",
+                    )
                 } else {
                     tr_or(
                         &language,
@@ -3222,6 +3310,10 @@ impl UiApp {
                 if let Some(chosen) = pick_folder_dialog(owner, title)
                     && self.can_store_path(&chosen)
                 {
+                    if target == "configDir" {
+                        self.push_config_dir_to_ui(&chosen);
+                        return;
+                    }
                     if target == "weAssets" {
                         self.settings.we_assets_override = Some(chosen.clone());
                     } else if !self.settings.extra_library_dirs.contains(&chosen) {

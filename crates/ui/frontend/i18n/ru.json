@@ -795,5 +795,9 @@
   "yt.working": "Выполняется…",
   "window.close": "Закрыть окно",
   "window.minimize": "Свернуть",
-  "window.maximize": "Развернуть / Восстановить"
+  "window.maximize": "Развернуть / Восстановить",
+  "dialog.selectConfigFolder": "Выберите папку настроек",
+  "ob.configHint": "Настройки сохраняются в этой папке; расположение по умолчанию:",
+  "ob.configLocation": "Расположение файла настроек",
+  "ob.useDefault": "Использовать по умолчанию"
 }

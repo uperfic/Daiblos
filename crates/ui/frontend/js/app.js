@@ -480,6 +480,7 @@
       lastError: null,
     },
     configPath: "",
+    defaultConfigPath: "",
     selectedKey: null,
     ctxTargetKey: null,
     sortBy: "title",
@@ -527,6 +528,8 @@
       startWindows: false,
       syncWindowsWallpaper: true,
       syncWindowsLockscreen: false,
+      configDir: "",
+      defaultConfigDir: "",
     },
 
     // Keyless external free Discover sources
@@ -601,6 +604,18 @@
     // Linux paths are case-sensitive and may contain a backslash: match `normalize_wallpaper_key`.
     if (document.documentElement.dataset.platform === "linux") return p.replace(/\/+$/, "") || "/";
     return p.trim().replace(/[\\/]+$/, "").replace(/\\/g, "/").toLowerCase();
+  }
+
+  function pathDirname(filePath) {
+    const raw = String(filePath || "").trim();
+    if (!raw) return "";
+    const normalized = raw.replace(/[\\/]+$/, "") || "/";
+    const idx = Math.max(normalized.lastIndexOf("/"), normalized.lastIndexOf("\\"));
+    if (idx < 0) return "";
+    if (idx === 0) return "/";
+    const head = normalized.slice(0, idx);
+    if (/^[A-Za-z]:$/.test(head)) return `${head}${normalized[idx]}`;
+    return head;
   }
 
   function applyWindowsAccent(accent) {
@@ -710,6 +725,12 @@
     if (ev.target.closest("[data-setup-enable]")) post({ cmd: "enableGnomeExtension" });
   });
 
+  window.__frameConfigDirChosen = function (dir) {
+    if (!state.onboarding.open || !dir) return;
+    state.onboarding.configDir = String(dir);
+    renderOnboardingConfigPath();
+  };
+
   window.__frameReceiveState = function (snapshot) {
     applyPlatform(snapshot.settings && snapshot.settings.platform);
     if (snapshot.accent) applyWindowsAccent(snapshot.accent);
@@ -718,6 +739,7 @@
     state.settings = snapshot.settings || state.settings;
     state.status = snapshot.status || state.status;
     state.configPath = snapshot.configPath || state.configPath;
+    state.defaultConfigPath = snapshot.defaultConfigPath || state.defaultConfigPath;
     state.appVersion = snapshot.appVersion || state.appVersion;
     state.weInstalled = Boolean(snapshot.weInstalled);
     state.isPortableInstall = Boolean(snapshot.isPortableInstall);
@@ -4175,6 +4197,8 @@
     ob.startWindows = s ? Boolean(s.startWithWindows) : false;
     ob.syncWindowsWallpaper = s ? Boolean(s.syncWindowsWallpaper) : true;
     ob.syncWindowsLockscreen = s ? Boolean(s.syncWindowsLockscreen) : false;
+    ob.defaultConfigDir = pathDirname(state.defaultConfigPath) || pathDirname(state.configPath);
+    ob.configDir = pathDirname(state.configPath) || ob.defaultConfigDir;
     renderOnboarding();
   }
 
@@ -4236,11 +4260,27 @@
         scale: p.renderScalePercent,
       });
 
+    renderOnboardingConfigPath();
+
     document.getElementById("ob-btn-back").hidden = ob.step <= 1;
     document.getElementById("ob-btn-discover").hidden = ob.step !== 3;
     document.getElementById("ob-btn-next").textContent = ob.step === 3
       ? t("ob.finish", "Finish")
       : t("ob.next", "Next");
+  }
+
+  function renderOnboardingConfigPath() {
+    const ob = state.onboarding;
+    const pathEl = document.getElementById("ob-config-path");
+    if (pathEl) pathEl.textContent = ob.configDir || ob.defaultConfigDir || "";
+    const defaultEl = document.getElementById("ob-config-default-path");
+    if (defaultEl) defaultEl.textContent = ob.defaultConfigDir || "";
+    const resetBtn = document.getElementById("ob-btn-reset-config");
+    if (resetBtn) {
+      resetBtn.hidden = !ob.configDir
+        || !ob.defaultConfigDir
+        || normPath(ob.configDir) === normPath(ob.defaultConfigDir);
+    }
   }
 
   function finishOnboarding(openDiscoverAfter) {
@@ -4267,6 +4307,7 @@
       start_with_windows: ob.startWindows,
       sync_windows_wallpaper: ob.syncWindowsWallpaper,
       sync_windows_lockscreen: ob.syncWindowsLockscreen,
+      config_dir: ob.configDir || null,
     });
 
     if (openDiscoverAfter) {
@@ -5152,6 +5193,17 @@
     });
     document.getElementById("ob-btn-discover").addEventListener("click", () => finishOnboarding(true));
     document.getElementById("ob-btn-skip").addEventListener("click", () => finishOnboarding(false));
+    const obBrowseConfig = document.getElementById("ob-btn-browse-config");
+    if (obBrowseConfig) {
+      obBrowseConfig.addEventListener("click", () => post({ cmd: "browseFolder", target: "configDir" }));
+    }
+    const obResetConfig = document.getElementById("ob-btn-reset-config");
+    if (obResetConfig) {
+      obResetConfig.addEventListener("click", () => {
+        state.onboarding.configDir = state.onboarding.defaultConfigDir;
+        renderOnboardingConfigPath();
+      });
+    }
 
     document.getElementById("btn-browse-assets").addEventListener("click", () => post({ cmd: "browseFolder", target: "weAssets" }));
     const locateAssetsBtn = document.getElementById("btn-locate-we-assets");

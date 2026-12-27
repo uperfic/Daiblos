@@ -343,6 +343,9 @@ pub enum UiRequest {
         /// Match Windows lock screen image to a still of the active live wallpaper.
         #[serde(default)]
         sync_windows_lockscreen: Option<bool>,
+        /// Folder in which to store `settings.json`; `None` keeps the current path.
+        #[serde(default)]
+        config_dir: Option<String>,
     },
     /// Immediately toggle Windows startup (`HKCU\...\Run`) and persist `start_with_windows`.
     SetAutostart {
@@ -371,7 +374,7 @@ pub enum UiRequest {
     },
     /// Open native Windows Folder Picker dialog (`IFileOpenDialog`) for Settings paths.
     BrowseFolder {
-        /// `"weAssets"` or `"extraDir"`.
+        /// `"weAssets"`, `"extraDir"`, or `"configDir"`.
         target: String,
     },
     /// Open native Windows File Picker to import an external video, image, web, app, or scene file.
@@ -529,6 +532,8 @@ pub struct UiStateSnapshot {
     pub accent: WindowsAccentPalette,
     /// Path to `settings.json` on disk.
     pub config_path: String,
+    /// Platform default path for `settings.json` before wizard overrides.
+    pub default_config_path: String,
     /// Compiled `daiblos` semantic version (e.g. `"1.0.0"`).
     pub app_version: String,
     /// Whether a local Steam Wallpaper Engine installation/workshop folder was detected.

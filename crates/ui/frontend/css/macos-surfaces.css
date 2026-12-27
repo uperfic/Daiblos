@@ -58,7 +58,7 @@
   backdrop-filter: blur(8px);
 }
 .ob-head, .ob-body, .ob-foot { background: transparent; }
-.ob-preset-grid, .ob-fps-row, .ob-summary-card { background: rgba(0, 0, 0, 0.20); border-radius: var(--r-card); }
+.ob-preset-grid, .ob-fps-row, .ob-summary-card, .ob-storage-card { background: rgba(0, 0, 0, 0.20); border-radius: var(--r-card); }
 .ws-guide-banner {
   background: rgba(255, 255, 255, 0.045);
   border-left: none;

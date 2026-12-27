@@ -795,5 +795,9 @@
   "library.emptyFolderSub": "انقر بزر الفأرة الأيمن على خلفية لإضافتها هنا.",
   "window.close": "إغلاق النافذة",
   "window.minimize": "تصغير",
-  "window.maximize": "تكبير / استعادة"
+  "window.maximize": "تكبير / استعادة",
+  "dialog.selectConfigFolder": "اختر مجلد الإعدادات",
+  "ob.configHint": "تُحفظ الإعدادات في هذا المجلد؛ الموقع الافتراضي:",
+  "ob.configLocation": "موقع ملف الإعدادات",
+  "ob.useDefault": "استخدام الافتراضي"
 }
