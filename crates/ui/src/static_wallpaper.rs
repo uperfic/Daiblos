@@ -1147,16 +1147,14 @@ fn restore_desktop_wallpaper(backup_path: &Path) -> Result<(), String> {
         }
     }
 
-    if !restored_any {
-        if let Some(ref global_wp) = backup.desktop_global_path {
-            if global_wp.is_file() {
-                match set_spi_desktop_wallpaper(global_wp) {
-                    Ok(()) => restored_any = true,
-                    Err(err) => errors.push(err),
-                }
-            } else {
-                errors.push(format!("missing global backup `{}`", global_wp.display()));
+    if !restored_any && let Some(ref global_wp) = backup.desktop_global_path {
+        if global_wp.is_file() {
+            match set_spi_desktop_wallpaper(global_wp) {
+                Ok(()) => restored_any = true,
+                Err(err) => errors.push(err),
             }
+        } else {
+            errors.push(format!("missing global backup `{}`", global_wp.display()));
         }
     }
 
