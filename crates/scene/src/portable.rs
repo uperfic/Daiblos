@@ -49,12 +49,11 @@ pub fn portable_root_for_exe_path(
             .file_name()
             .and_then(|name| name.to_str())
             .is_some_and(|name| name.eq_ignore_ascii_case("daiblos-tools.exe"));
-    if is_tools_in_bin {
-        if let Some(grandparent) = parent.parent() {
-            if grandparent.join("daiblos.exe").is_file() {
-                root = grandparent.to_path_buf();
-            }
-        }
+    if is_tools_in_bin
+        && let Some(grandparent) = parent.parent()
+        && grandparent.join("daiblos.exe").is_file()
+    {
+        root = grandparent.to_path_buf();
     }
 
     let exe_norm = root
