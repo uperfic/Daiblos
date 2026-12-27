@@ -1968,7 +1968,7 @@ fn print_help() {
            list-library [options]      Discover Steam Workshop, WE default presets & custom wallpapers\n    \
              --extra-dir <path>        Scan an additional local wallpaper folder\n    \
              --type <kind>             Filter by scene|video|web|application\n  \
-           show-config [--config <p>]  Print persistent %APPDATA%\\daiblos\\settings.json\n  \
+           show-config [--config <p>]  Print persistent %LOCALAPPDATA%\\daiblos\\settings.json\n  \
            run-app <path> [options]    Embed an Application wallpaper (.exe or WE folder) behind icons\n    \
              --seconds N               Auto-exit after N seconds\n    \
              --no-tray                 Disable system tray icon\n    \

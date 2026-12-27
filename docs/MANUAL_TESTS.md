@@ -242,7 +242,7 @@ cargo run --release -p daiblos-tools -- list-library
 # 2. Launch Stray Feline by Workshop ID (now with white Solid baseline under audio bars + warm golden bloom + System Tray icon!) and save as default:
 cargo run --release -p daiblos-tools -- run-wallpaper 3085606089 --fps 30 --save
 
-# 3. Relaunch with ZERO arguments (automatically resumes your saved wallpaper from %APPDATA%\daiblos\settings.json!):
+# 3. Relaunch with ZERO arguments (automatically resumes your saved wallpaper from %LOCALAPPDATA%\daiblos\settings.json!):
 cargo run --release -p daiblos-tools -- run-wallpaper
 
 # 4. Inspect your saved configuration:

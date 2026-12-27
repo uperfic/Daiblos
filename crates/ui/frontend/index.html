@@ -4,17 +4,30 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>daiblos</title>
-  <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="picker.css" />
-  <link rel="stylesheet" href="music.css" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/library.css" />
+  <link rel="stylesheet" href="css/inspector.css" />
+  <link rel="stylesheet" href="css/displays-settings.css" />
+  <link rel="stylesheet" href="css/status-network.css" />
+  <link rel="stylesheet" href="css/download-progress.css" />
+  <link rel="stylesheet" href="css/dialogs.css" />
+  <link rel="stylesheet" href="css/youtube-linux.css" />
+  <link rel="stylesheet" href="css/macos-chrome.css" />
+  <link rel="stylesheet" href="css/macos-controls.css" />
+  <link rel="stylesheet" href="css/macos-surfaces.css" />
+  <link rel="stylesheet" href="css/picker.css" />
 </head>
 <body>
   <div id="app-backdrop" class="app-backdrop" aria-hidden="true"><i></i><i></i></div>
   <div id="app" class="app-shell">
     <!-- Frameless window titlebar: Apple-style traffic lights + draggable caption -->
     <div class="titlebar" id="titlebar">
-      <button type="button" class="titlebar-sidebar-toggle" id="btn-sidebar-toggle" title="Show or hide sidebar" aria-label="Show or hide sidebar" aria-expanded="true" aria-controls="sidebar" data-i18n-title="nav.toggleSidebar" data-i18n-aria-label="nav.toggleSidebar">
+      <button type="button" class="titlebar-icon-btn titlebar-sidebar-toggle" id="btn-sidebar-toggle" title="Show or hide sidebar" aria-label="Show or hide sidebar" aria-expanded="true" aria-controls="sidebar" data-i18n-title="nav.toggleSidebar" data-i18n-aria-label="nav.toggleSidebar">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.8" y="2.4" width="12.4" height="11.2" rx="2"/><path d="M6.1 2.6V13.4"/><path d="M3.5 5.6H4.5M3.5 8H4.5M3.5 10.4H4.5"/></svg>
+      </button>
+      <button type="button" class="titlebar-icon-btn" id="btn-refresh" title="Refresh wallpaper library (rescan Steam Workshop and library folders)" aria-label="Refresh wallpaper library" data-i18n-title="library.refreshTitle" data-i18n-aria-label="library.refreshTitle">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M12.5 1.8V4.6H9.7"/></svg>
       </button>
       <div class="titlebar-title">daiblos</div>
       <div class="traffic-lights" role="group" aria-label="Window Controls">
@@ -67,14 +80,6 @@
           <span data-i18n="nav.onlineMedia">Online Media</span>
           </button>
 
-          <button class="folder-tab" data-view="music" role="tab" aria-selected="false" title="Desktop music player" data-i18n-title="music.tabTitle">
-          <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45">
-          <path d="M6.2 12.2V3.9L12.8 2.6V10.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="4.4" cy="12.2" r="1.8" fill="currentColor" stroke="none"/>
-          <circle cx="11" cy="10.4" r="1.7" fill="currentColor" stroke="none"/>
-          </svg>
-          <span data-i18n="nav.music">Music</span>
-          </button>
           <div class="import-wrap">
             <button class="folder-tab sidebar-import-btn" id="btn-import" aria-haspopup="menu" aria-expanded="false" title="Add local video, image, web, app, scene, or Live2D (.model3.json) wallpapers" data-i18n-title="header.importTitle">
               <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.55">
@@ -117,13 +122,6 @@
           </div>
           </nav>
           <nav class="folder-tabs sidebar-workspace-tabs" role="tablist" aria-label="Workspace Navigation" data-i18n-aria-label="nav.workspaceAria">
-          <button class="folder-tab sidebar-refresh-btn" id="btn-refresh" type="button" title="刷新壁纸库 (重新扫描 Steam 创意工坊和壁纸库文件夹)" data-i18n-title="library.refreshTitle">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1" stroke-linecap="round"/>
-            <path d="M12.5 1.8V4.6H9.7" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span data-i18n="library.refresh">刷新壁纸库</span>
-        </button>
           <button class="folder-tab" data-view="displays" role="tab" aria-selected="false" title="Displays" data-i18n-title="nav.displays">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45">
           <rect x="1.8" y="2.6" width="12.4" height="8.4" rx="1.2"/>
@@ -786,81 +784,6 @@
             <code>daiblos</code> is not affiliated with Google, YouTube, or Bilibili and does not bundle <code>yt-dlp</code>.
             Only <code>https://</code> youtube.com / youtu.be / bilibili.com / b23.tv video URLs are accepted. You are responsible for respecting copyright and each platform's Terms of Service.
           </p>
-        </div>
-      </main>
-
-      <!-- View: Music Player -->
-      <main class="view view-scroll" id="view-music">
-        <div class="page-container music-page">
-          <section class="music-hero">
-            <div class="page-head-row">
-              <div>
-                <h1 class="page-title" data-i18n="music.title">Music</h1>
-                <p class="page-subtitle" data-i18n="music.subtitle">Import audio from Bilibili, YouTube, or other public media links and play it from a floating desktop card.</p>
-              </div>
-              <div class="music-hero-actions">
-                <label class="music-pill-toggle" title="Show or hide the floating desktop music player" data-i18n-title="music.showOnDesktopTitle">
-                  <input type="checkbox" id="music-show-toggle" />
-                  <span class="music-switch" aria-hidden="true"></span>
-                  <span data-i18n="music.showOnDesktop">Desktop player</span>
-                </label>
-                <label class="music-pill-toggle" title="Collapse the floating player to playback controls only" data-i18n-title="music.minimizedTitle">
-                  <input type="checkbox" id="music-min-toggle" />
-                  <span class="music-switch" aria-hidden="true"></span>
-                  <span data-i18n="music.compactMode">Compact mode</span>
-                </label>
-              </div>
-            </div>
-          </section>
-
-          <section class="music-import-card">
-            <div class="music-import-title">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <path d="M8 2.5V9.5M5 6.8L8 9.8L11 6.8" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M2.6 11.5V13H13.4V11.5" stroke-linecap="round"/>
-              </svg>
-              <span data-i18n="music.importTitle">Add music from a link</span>
-            </div>
-            <p class="music-import-desc" data-i18n="music.importDesc">Paste a Bilibili or YouTube video link, or another public page supported by yt-dlp. The audio is extracted with your external yt-dlp and stored in the local music cache.</p>
-            <div class="music-import-row">
-              <input class="music-url-input" id="music-url-input" type="url" autocomplete="off" spellcheck="false"
-                placeholder="https://www.bilibili.com/video/BV...  /  https://www.youtube.com/watch?v=..." data-i18n-placeholder="music.urlPlaceholder" />
-              <button class="music-add-btn" id="btn-music-add" type="button" data-i18n="music.import">Add to Library</button>
-            </div>
-            <div class="music-status" id="music-status" hidden></div>
-            <div class="music-hint" data-i18n="music.hint">Only public http(s) audio pages are accepted. Local files and private network addresses are rejected; copyright and each platform's terms remain your responsibility.</div>
-          </section>
-
-          <section class="music-queue-card">
-            <div class="music-queue-head">
-              <div class="music-queue-title">
-                <span data-i18n="music.queueTitle">Playlist</span>
-                <span class="music-queue-count" id="music-queue-count">0</span>
-              </div>
-              <button class="music-loop-btn" id="music-loop-btn" type="button" aria-pressed="false" title="Repeat all tracks" data-i18n-title="music.loopTitle">
-                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M4 8V6.5A2.5 2.5 0 0 1 6.5 4H15M15 4l-2.2-2.2M15 4l-2.2 2.2M16 12v1.5a2.5 2.5 0 0 1-2.5 2.5H5M5 16l2.2 2.2M5 16l2.2-2.2"/>
-                </svg>
-                <span data-i18n="music.loop">Repeat all</span>
-              </button>
-            </div>
-
-            <div class="music-now-playing" id="music-now-playing" hidden>
-              <span class="music-now-dot" id="music-now-dot" aria-hidden="true"></span>
-              <span data-i18n="music.nowPlaying" id="music-now-label">Now playing</span>
-              <span class="music-now-title" id="music-now-title"></span>
-              <span class="music-now-time" id="music-now-time">0:00 / 0:00</span>
-            </div>
-
-            <div class="music-empty" id="music-empty">
-              <div class="music-empty-icon" aria-hidden="true">
-                <span class="ui-ico ico-music-empty ui-ico-26" aria-hidden="true"></span>
-              </div>
-              <div class="music-empty-title" data-i18n="music.emptyTitle">Your playlist is empty</div>
-              <div class="music-empty-sub" data-i18n="music.emptySub">Paste a Bilibili, YouTube, or other public media link above to extract its audio and start listening on the desktop.</div>
-            </div>
-            <div class="music-track-list" id="music-track-list" hidden></div>
-          </section>
         </div>
       </main>
 
@@ -1879,10 +1802,9 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
-  <script src="previews.js"></script>
-  <script src="picker.js"></script>
-  <script src="youtube.js"></script>
-  <script src="music.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/previews.js"></script>
+  <script src="js/picker.js"></script>
+  <script src="js/youtube.js"></script>
 </body>
 </html>

@@ -465,7 +465,6 @@
   const state = {
     view: "installed",
     library: [],
-    scannedRoots: [],
     monitors: [],
     inspectorMonitorOverridden: false,
     settings: null,
@@ -715,7 +714,6 @@
     applyPlatform(snapshot.settings && snapshot.settings.platform);
     if (snapshot.accent) applyWindowsAccent(snapshot.accent);
     state.library = snapshot.library || [];
-    state.scannedRoots = snapshot.scannedRoots || [];
     state.monitors = snapshot.monitors || [];
     state.settings = snapshot.settings || state.settings;
     state.status = snapshot.status || state.status;
@@ -809,8 +807,8 @@
     const pills = () => JSON.stringify([state.status.playingPaths, state.status.paused]);
     const before = pills();
     state.status = status || state.status;
-    // A worker that died takes "Playing" off its card.
-    if (pills() !== before) renderGrid();
+    // A worker that died takes "Playing" off its card; only card live badges need updating.
+    if (pills() !== before) syncVisibleCardLiveStates();
     renderTopLiveStatus();
     renderStatusbar();
     recordStreamNetworkTelemetry(state.status);
@@ -1344,17 +1342,24 @@
   }
 
   function renderAll() {
+    // Global chrome is always visible; the heavy per-view renderers only touch the active main.
     renderUpdateBanner();
     renderOnboarding();
     renderNavCounts();
     renderTopLiveStatus();
-    renderGrid();
-    renderInspector();
-    renderDiscover();
-    renderDisplays();
-    renderSettings();
     renderStatusbar();
     updateFilterBadges();
+
+    if (state.view === "installed" || state.view === "favorites") {
+      renderGrid();
+      renderInspector();
+    } else if (state.view === "discover") {
+      renderDiscover();
+    } else if (state.view === "displays") {
+      renderDisplays();
+    } else if (state.view === "settings") {
+      renderSettings();
+    }
   }
 
   function renderUpdateNotesHtml(rawNotes) {
@@ -2028,14 +2033,17 @@
     document.getElementById("nav-fav-count").textContent = String(favCount);
   }
 
+  let backdropLayers = null;
+
   /** Cross-fades the window backdrop to a blurred still of the running wallpaper. */
   function renderBackdrop() {
     const active = normPath(state.status.activePath);
     const wp = (active && state.library.find((w) => w.normKey === active))
       || state.library.find((w) => w.key === state.selectedKey);
     const url = (wp && (wp.previewThumbUrl || wp.previewUrl)) || "";
-    const layers = document.querySelectorAll("#app-backdrop i");
-    if (layers.length !== 2 || state.backdropUrl === url) return;
+    if (state.backdropUrl === url) return;
+    const layers = backdropLayers || (backdropLayers = document.querySelectorAll("#app-backdrop i"));
+    if (layers.length !== 2) return;
     state.backdropUrl = url;
     const next = layers[0].classList.contains("is-on") ? 1 : 0;
     if (url) layers[next].style.backgroundImage = `url("${url}")`;
@@ -2102,6 +2110,24 @@
     return LIB_TYPES.find((known) => known.toLowerCase() === wanted) || type;
   }
 
+  // Normalized search fields are reused across keystrokes and state pushes for the same object.
+  const librarySearchMetaCache = new WeakMap();
+  const libraryTitleCollator = new Intl.Collator();
+
+  function librarySearchMeta(w) {
+    let meta = librarySearchMetaCache.get(w);
+    if (meta) return meta;
+    const tags = Array.isArray(w.tags) ? w.tags : [];
+    meta = {
+      type: filterType(w.wallpaperType),
+      tagsLc: tags.map((tag) => String(tag).toLowerCase()),
+      idHay: `${w.id || ""} ${w.workshopId || ""} ${w.path || ""} ${w.title || ""}`.toLowerCase(),
+      hay: `${w.title} ${w.id} ${w.workshopId || ""} ${w.path || ""} ${w.wallpaperType} ${w.source} ${tags.join(" ")}`.toLowerCase(),
+    };
+    librarySearchMetaCache.set(w, meta);
+    return meta;
+  }
+
   function getFilteredLibrary() {
     const rawQ = state.search.trim();
     const q = rawQ.toLowerCase();
@@ -2110,39 +2136,44 @@
     const favoritesOnly = state.view === "favorites";
     const folder = state.folders.find((entry) => entry.id === state.activeFolderId);
     const inFolder = folder ? new Set(folder.items) : null;
+    const wantedTags = f.tags.size > 0
+      ? [...f.tags].map((tag) => String(tag).toLowerCase())
+      : null;
+    const checkAllTypes = f.types.size === 0;
+    const checkAllRatings = f.ratings.size >= WE_RATINGS.length;
     const list = state.library.filter((w) => {
       if (inFolder && !inFolder.has(w.normKey)) return false;
       if (favoritesOnly && !w.isFavorite) return false;
+      const meta = librarySearchMeta(w);
       // Direct Workshop ID / Steam URL search matches by ID or folder path regardless of tag/type filters.
-      if (idQ) {
-        const hayId = `${w.id || ""} ${w.workshopId || ""} ${w.path || ""} ${w.title || ""}`.toLowerCase();
-        return hayId.includes(idQ);
-      }
+      if (idQ) return meta.idHay.includes(idQ);
       if (f.audioOnly && !w.audioReactive) return false;
       if (f.mediaOnly && !w.mediaIntegration) return false;
       if (f.customizableOnly && (!w.properties || w.properties.length === 0)) return false;
-      if (f.hideAnime && (w.tags || []).some((t) => String(t).toLowerCase() === "anime")) return false;
-      if (f.types.size > 0 && !f.types.has(filterType(w.wallpaperType))) return false;
-      if (f.ratings.size < WE_RATINGS.length) {
+      if (f.hideAnime && meta.tagsLc.includes("anime")) return false;
+      if (!checkAllTypes && !f.types.has(meta.type)) return false;
+      if (!checkAllRatings) {
         const rating = w.contentRating || "Everyone";
         if (!f.ratings.has(rating)) return false;
       }
-      if (f.tags.size > 0) {
-        const wtags = (w.tags || []).map((t) => t.toLowerCase());
-        const hit = [...f.tags].some((t) => wtags.includes(t.toLowerCase()));
+      if (wantedTags) {
+        const hit = wantedTags.some((tag) => meta.tagsLc.includes(tag));
         if (!hit) return false;
       }
-      if (q) {
-        const hay = `${w.title} ${w.id} ${w.workshopId || ""} ${w.path || ""} ${w.wallpaperType} ${w.source} ${(w.tags || []).join(" ")}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+      if (q && !meta.hay.includes(q)) return false;
       return true;
     });
 
     list.sort((a, b) => {
-      if (state.sortBy === "type") return a.wallpaperType.localeCompare(b.wallpaperType) || a.title.localeCompare(b.title);
-      if (state.sortBy === "source") return a.source.localeCompare(b.source) || a.title.localeCompare(b.title);
-      return a.title.localeCompare(b.title);
+      if (state.sortBy === "type") {
+        return libraryTitleCollator.compare(a.wallpaperType, b.wallpaperType)
+          || libraryTitleCollator.compare(a.title, b.title);
+      }
+      if (state.sortBy === "source") {
+        return libraryTitleCollator.compare(a.source, b.source)
+          || libraryTitleCollator.compare(a.title, b.title);
+      }
+      return libraryTitleCollator.compare(a.title, b.title);
     });
     return list;
   }
@@ -2394,7 +2425,7 @@
     return card;
   }
 
-  // Icons are stored as files under assets/icons and rendered via cached CSS masks.
+  // Icons are stored as files under frontend/icons and rendered via cached CSS masks.
   const TYPE_ICONS = {
     Scene: "ico-type-scene",
     Web: "ico-type-web",
@@ -2411,9 +2442,34 @@
     return ph;
   }
 
-  function syncWallpaperCard(card, wp) {
+  function syncCardLiveState(card, wp, playingSet) {
+    const { liveDot } = card._refs;
+    const paused = Boolean(state.status.paused);
+    const isLive = Boolean(wp.normKey) && (
+      playingSet
+        ? playingSet.has(wp.normKey)
+        : (state.status.playingPaths || []).some((p) => normPath(p) === wp.normKey)
+    );
+    liveDot.parentElement.hidden = !isLive;
+    liveDot.parentElement.parentElement.classList.toggle("is-playing", isLive);
+    liveDot.parentElement.parentElement.classList.toggle("is-paused", isLive && paused);
+    liveDot.nextElementSibling.textContent = paused
+      ? t("status.paused", "Paused")
+      : t("library.playing", "Playing");
+  }
+
+  function syncVisibleCardLiveStates() {
+    const grid = document.getElementById("wallpaper-grid");
+    if (!grid) return;
+    const playingSet = new Set((state.status.playingPaths || []).map(normPath));
+    for (const card of grid.children) {
+      if (card._wpData && card._refs) syncCardLiveState(card, card._wpData, playingSet);
+    }
+  }
+
+  function syncWallpaperCard(card, wp, playingSet) {
     card._wpData = wp;
-    const { mediaSlot, favBtn, liveDot, titleEl } = card._refs;
+    const { mediaSlot, favBtn, titleEl } = card._refs;
     card.classList.toggle("is-selected", wp.key === state.selectedKey);
 
     const staticUrl = wp.previewThumbUrl || wp.previewUrl || null;
@@ -2467,13 +2523,7 @@
 
     // Each display can run its own wallpaper; `activePath` names only one of them.
     // Only a wallpaper with a live worker plays: an assigned one may have failed.
-    const isLive = Boolean(wp.normKey) && (state.status.playingPaths || []).some((p) => normPath(p) === wp.normKey);
-    liveDot.parentElement.hidden = !isLive;
-    liveDot.parentElement.parentElement.classList.toggle("is-playing", isLive);
-    liveDot.parentElement.parentElement.classList.toggle("is-paused", isLive && Boolean(state.status.paused));
-    liveDot.nextElementSibling.textContent = state.status.paused
-      ? t("status.paused", "Paused")
-      : t("library.playing", "Playing");
+    syncCardLiveState(card, wp, playingSet);
     if (titleEl.textContent !== wp.title) {
       titleEl.textContent = wp.title;
     }
@@ -2595,7 +2645,24 @@
     else chip(`+ ${t("folders.new", "New folder")}`, false, () => startFolderName(""));
   }
 
+  let searchRenderTimer = 0;
+
+  function scheduleLibrarySearchRender() {
+    clearTimeout(searchRenderTimer);
+    searchRenderTimer = setTimeout(() => {
+      searchRenderTimer = 0;
+      renderGrid();
+    }, 80);
+  }
+
+  function cancelLibrarySearchRender() {
+    if (!searchRenderTimer) return;
+    clearTimeout(searchRenderTimer);
+    searchRenderTimer = 0;
+  }
+
   function renderGrid() {
+    cancelLibrarySearchRender();
     const grid = document.getElementById("wallpaper-grid");
     const empty = document.getElementById("empty-state");
     const emptyTitle = document.getElementById("empty-title");
@@ -2642,6 +2709,7 @@
       child = next;
     }
 
+    const playingSet = new Set((state.status.playingPaths || []).map(normPath));
     let cursor = grid.firstElementChild;
     for (const wp of items) {
       let card = libraryCardCache.get(wp.key);
@@ -2649,7 +2717,7 @@
         card = createWallpaperCard(wp);
         libraryCardCache.set(wp.key, card);
       }
-      syncWallpaperCard(card, wp);
+      syncWallpaperCard(card, wp, playingSet);
       if (card === cursor) {
         cursor = cursor.nextElementSibling;
       } else {
@@ -4255,18 +4323,23 @@
     "view-library",
     "view-discover",
     "view-youtube",
-    "view-music",
     "view-displays",
     "view-settings",
   ];
   const VIEW_ENTRY = {
     installed: {
       main: "view-library",
-      enter: () => renderGrid(),
+      enter: () => {
+        renderGrid();
+        renderInspector();
+      },
     },
     favorites: {
       main: "view-library",
-      enter: () => renderGrid(),
+      enter: () => {
+        renderGrid();
+        renderInspector();
+      },
     },
     discover: {
       main: "view-discover",
@@ -4278,24 +4351,19 @@
         if (window.__frameYouTubeTabOpened) window.__frameYouTubeTabOpened();
       },
     },
-    music: {
-      main: "view-music",
-      enter: () => {
-        if (window.__frameMusicTabOpened) window.__frameMusicTabOpened();
-      },
-    },
     displays: {
       main: "view-displays",
       enter: () => requestAnimationFrame(renderDisplays),
     },
     settings: {
       main: "view-settings",
-      enter: null,
+      enter: () => renderSettings(),
     },
   };
 
   function switchView(viewName) {
     const entry = VIEW_ENTRY[viewName] || VIEW_ENTRY.installed;
+    cancelLibrarySearchRender();
     state.view = viewName;
     document.querySelectorAll("[data-view]").forEach((t) => {
       const active = t.dataset.view === viewName;
@@ -4684,9 +4752,10 @@
     searchInp.addEventListener("input", () => {
       state.search = searchInp.value;
       searchClear.hidden = state.search.length === 0;
-      renderGrid();
+      scheduleLibrarySearchRender();
     });
     searchClear.addEventListener("click", () => {
+      cancelLibrarySearchRender();
       state.search = "";
       searchInp.value = "";
       searchClear.hidden = true;
@@ -4698,7 +4767,6 @@
       renderGrid();
     });
 
-    document.getElementById("btn-refresh").addEventListener("click", () => post({ cmd: "refreshLibrary" }));
     document.getElementById("btn-refresh-displays").addEventListener("click", () => post({ cmd: "refreshLibrary" }));
     document.getElementById("btn-arrange-displays").addEventListener("click", () => post({ cmd: "openDisplaySettings" }));
     // Linux reports monitor changes itself; elsewhere re-read them on the way back from Settings.
@@ -5720,6 +5788,8 @@
     if (closeBtn) closeBtn.addEventListener("click", () => post({ cmd: "windowClose" }));
     if (minBtn) minBtn.addEventListener("click", () => post({ cmd: "windowMinimize" }));
     if (maxBtn) maxBtn.addEventListener("click", () => post({ cmd: "windowToggleMaximize" }));
+    const refreshBtn = document.getElementById("btn-refresh");
+    if (refreshBtn) refreshBtn.addEventListener("click", () => post({ cmd: "refreshLibrary" }));
     const sidebarBtn = document.getElementById("btn-sidebar-toggle");
     const app = document.getElementById("app");
     if (sidebarBtn && app) {

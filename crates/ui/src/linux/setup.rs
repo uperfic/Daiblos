@@ -445,7 +445,7 @@ mod tests {
         for language in ["tr", "zh-CN"] {
             assert!(crate::i18n::tr(language, "setup.outdated").is_some());
         }
-        assert!(include_str!("../../assets/app.js").contains("outdated: [\"setup.outdated\""));
+        assert!(include_str!("../../frontend/js/app.js").contains("outdated: [\"setup.outdated\""));
         let extension = include_str!(
             "../../../../linux/gnome-shell-extension/daiblos@uperfic.github.io/extension.js"
         );

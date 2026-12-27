@@ -55,7 +55,7 @@ const CMD_NEXT_WALLPAPER: usize = 1005;
 const CMD_NEXT_PLAYLIST: usize = 1006;
 
 // Apple-style dark context menu palette, matching `.import-menu` / `.ctx-menu`
-// in `crates/ui/assets/styles.css` (Win32 COLORREF is 0x00BBGGRR).
+// in `crates/ui/frontend/css/tokens.css` (Win32 COLORREF is 0x00BBGGRR).
 const COLOR_MENU_BG: COLORREF = COLORREF(0x002E_2A2A); // #2a2a2e (blended rgba(42,42,46,.82))
 const COLOR_MENU_BORDER: COLORREF = COLORREF(0x004F_4B4B); // #4b4b4f (rgba(255,255,255,.13))
 const COLOR_MENU_HOVER: COLORREF = COLORREF(0x00FF_840A); // #0a84ff (accent)

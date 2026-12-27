@@ -1,6 +1,6 @@
 //! Phase 5 CLI subcommands:
 //! - `list-library`: discover Steam Workshop (`431960`), WE default presets, and custom wallpapers.
-//! - `show-config`: inspect persistent `%APPDATA%\daiblos\settings.json`.
+//! - `show-config`: inspect persistent `%LOCALAPPDATA%\daiblos\settings.json`.
 //! - `run-app`: launch and embed an Application (`type: "application"`) wallpaper behind icons.
 //! - `run-wallpaper`: unified launcher that resolves a Workshop ID, title, folder, file, or
 //!   saved config assignment, dispatches Scene/Video/Web/Application automatically, and attaches
