@@ -795,7 +795,9 @@
   "window.minimize": "Küçült",
   "window.maximize": "Büyüt / Geri yükle",
   "dialog.selectConfigFolder": "Yapılandırma klasörünü seç",
+  "ob.configFolderLabel": "Yapılandırma klasörü",
   "ob.configHint": "Ayarlar bu klasörde saklanır; varsayılan konum:",
   "ob.configLocation": "Yapılandırma dosyası konumu",
+  "ob.configPlaceholder": "Bir klasör seçin veya yolu girin",
   "ob.useDefault": "Varsayılanı kullan"
 }

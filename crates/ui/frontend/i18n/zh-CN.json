@@ -795,7 +795,9 @@
   "window.minimize": "最小化",
   "window.maximize": "最大化 / 还原",
   "dialog.selectConfigFolder": "选择配置文件存放文件夹",
+  "ob.configFolderLabel": "配置文件夹",
   "ob.configHint": "设置将保存在此文件夹中；默认位置：",
   "ob.configLocation": "配置文件存放位置",
+  "ob.configPlaceholder": "选择或输入文件夹路径",
   "ob.useDefault": "恢复默认"
 }

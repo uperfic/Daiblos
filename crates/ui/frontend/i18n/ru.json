@@ -797,7 +797,9 @@
   "window.minimize": "Свернуть",
   "window.maximize": "Развернуть / Восстановить",
   "dialog.selectConfigFolder": "Выберите папку настроек",
+  "ob.configFolderLabel": "Папка настроек",
   "ob.configHint": "Настройки сохраняются в этой папке; расположение по умолчанию:",
   "ob.configLocation": "Расположение файла настроек",
+  "ob.configPlaceholder": "Выберите или введите путь к папке",
   "ob.useDefault": "Использовать по умолчанию"
 }

@@ -797,7 +797,9 @@
   "window.minimize": "تصغير",
   "window.maximize": "تكبير / استعادة",
   "dialog.selectConfigFolder": "اختر مجلد الإعدادات",
+  "ob.configFolderLabel": "مجلد الإعدادات",
   "ob.configHint": "تُحفظ الإعدادات في هذا المجلد؛ الموقع الافتراضي:",
   "ob.configLocation": "موقع ملف الإعدادات",
+  "ob.configPlaceholder": "اختر مجلدًا أو أدخل مسار المجلد",
   "ob.useDefault": "استخدام الافتراضي"
 }

@@ -1961,7 +1961,15 @@ impl UiApp {
         let new_path = if trimmed.is_empty() {
             base.clone()
         } else {
-            PathBuf::from(trimmed).join("settings.json")
+            let expanded = Self::expand_config_dir(trimmed);
+            let absolute = if expanded.is_absolute() {
+                expanded
+            } else {
+                std::env::current_dir()
+                    .map_err(|e| format!("failed to resolve config folder: {e}"))?
+                    .join(expanded)
+            };
+            absolute.join("settings.json")
         };
         if new_path.to_str().is_none() {
             let shown = new_path.display().to_string();
@@ -1971,11 +1979,21 @@ impl UiApp {
                 &[("path", shown.as_str())],
             ));
         }
+        let new_existed = new_path.is_file();
         self.settings.save(&new_path)?;
-        if same_config_path(&new_path, &base) {
-            AppSettings::clear_config_path_override()?;
+        let pointer_res = if same_config_path(&new_path, &base) {
+            AppSettings::clear_config_path_override()
         } else {
-            AppSettings::set_config_path_override(&new_path)?;
+            AppSettings::set_config_path_override(&new_path)
+        };
+        if let Err(err) = pointer_res {
+            if !new_existed && let Err(remove_err) = std::fs::remove_file(&new_path) {
+                tracing::warn!(
+                    "failed to clean up settings `{}` after pointer error: {remove_err}",
+                    new_path.display()
+                );
+            }
+            return Err(err);
         }
         let old_path = std::mem::replace(&mut self.config_path, new_path);
         if !same_config_path(&old_path, &self.config_path) {
@@ -1990,6 +2008,22 @@ impl UiApp {
             }
         }
         Ok(())
+    }
+
+    /// Expands a leading `~` in a user-entered config directory.
+    fn expand_config_dir(raw: &str) -> PathBuf {
+        if raw == "~" || raw.starts_with("~/") || raw.starts_with("~\\") {
+            let home = if cfg!(windows) {
+                std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
+            } else {
+                std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+            };
+            if let Some(home) = home {
+                let rest = raw[1..].trim_start_matches(['/', '\\']);
+                return PathBuf::from(home).join(rest);
+            }
+        }
+        PathBuf::from(raw)
     }
 
     /// Carries sibling state (such as the wallpaper restore backup) to a newly selected

@@ -796,7 +796,9 @@
   "window.minimize": "Minimizar",
   "window.maximize": "Maximizar / Restaurar",
   "dialog.selectConfigFolder": "Seleccionar carpeta de configuración",
+  "ob.configFolderLabel": "Carpeta de configuración",
   "ob.configHint": "La configuración se guarda en esta carpeta; ubicación predeterminada:",
   "ob.configLocation": "Ubicación del archivo de configuración",
+  "ob.configPlaceholder": "Elige o escribe la ruta de una carpeta",
   "ob.useDefault": "Usar predeterminada"
 }
