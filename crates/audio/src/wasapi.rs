@@ -839,7 +839,7 @@ mod tests {
             (31, 30, "msedgewebview2.exe".to_string()),
             (40, 1, "msedgewebview2.exe".to_string()),
         ];
-        assert!(was_started_by(31, "Frame-Tools.exe", &processes));
+        assert!(was_started_by(31, "daiblos-tools.exe", &processes));
         assert!(!was_started_by(40, "daiblos-tools.exe", &processes));
         assert!(!was_started_by(99, "daiblos-tools.exe", &processes));
         // The snapshot of this machine links a process to the one that started it.
