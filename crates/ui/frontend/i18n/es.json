@@ -794,5 +794,9 @@
   "library.emptyFolderSub": "Haz clic derecho en un fondo para añadirlo aquí.",
   "window.close": "Cerrar ventana",
   "window.minimize": "Minimizar",
-  "window.maximize": "Maximizar / Restaurar"
+  "window.maximize": "Maximizar / Restaurar",
+  "dialog.selectConfigFolder": "Seleccionar carpeta de configuración",
+  "ob.configHint": "La configuración se guarda en esta carpeta; ubicación predeterminada:",
+  "ob.configLocation": "Ubicación del archivo de configuración",
+  "ob.useDefault": "Usar predeterminada"
 }

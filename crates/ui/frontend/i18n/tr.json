@@ -793,5 +793,9 @@
   "library.emptyFolderSub": "Buraya eklemek için bir duvar kağıdına sağ tıkla.",
   "window.close": "Pencereyi kapat",
   "window.minimize": "Küçült",
-  "window.maximize": "Büyüt / Geri yükle"
+  "window.maximize": "Büyüt / Geri yükle",
+  "dialog.selectConfigFolder": "Yapılandırma klasörünü seç",
+  "ob.configHint": "Ayarlar bu klasörde saklanır; varsayılan konum:",
+  "ob.configLocation": "Yapılandırma dosyası konumu",
+  "ob.useDefault": "Varsayılanı kullan"
 }

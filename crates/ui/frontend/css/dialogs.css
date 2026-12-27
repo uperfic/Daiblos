@@ -228,6 +228,49 @@
   color: var(--text-secondary);
 }
 .ob-info-note strong { color: var(--text-primary); font-weight: 600; }
+.ob-storage-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 10px 13px;
+  margin-bottom: 12px;
+  border-radius: 5px;
+  background: #1b1e24;
+  border: 1px solid var(--stroke-card);
+}
+.ob-storage-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.ob-storage-path {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.ob-storage-default {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+  overflow-wrap: anywhere;
+}
+.ob-storage-default code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.ob-storage-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ob-storage-actions .win-btn { white-space: nowrap; }
 .ob-foot {
   display: flex;
   align-items: center;

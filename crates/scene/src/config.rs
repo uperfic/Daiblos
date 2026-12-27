@@ -1,6 +1,6 @@
-//! Persistent user configuration (`%LOCALAPPDATA%\daiblos\settings.json`, portable:
-//! `<exe dir>\config\settings.json`, Linux: `$XDG_CONFIG_HOME/daiblos/settings.json`) with
-//! atomic writes.
+//! Persistent user configuration (installed Windows: `%APPDATA%\daiblos\settings.json`,
+//! portable: `<exe dir>\config\settings.json`, Linux: `$XDG_CONFIG_HOME/daiblos/settings.json`)
+//! with atomic writes.
 //!
 //! Stores global engine preferences (FPS, audio volume/mute, pause policy, GPU preference,
 //! extra library folders) alongside per-monitor wallpaper assignments and per-wallpaper
@@ -15,6 +15,12 @@ use serde_json::Value;
 
 /// Current configuration schema version.
 pub const SETTINGS_SCHEMA_VERSION: u32 = 1;
+
+/// File name used for the persistent settings document.
+const SETTINGS_FILE_NAME: &str = "settings.json";
+
+/// Small pointer file in the default config directory naming a custom settings path.
+const CONFIG_PATH_POINTER_FILE_NAME: &str = "config-path";
 
 /// Per-wallpaper playback audio override stored under `AppSettings::wallpaper_audio`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -463,6 +469,89 @@ impl Default for AppSettings {
     }
 }
 
+fn non_empty_env(name: &str) -> Option<std::ffi::OsString> {
+    std::env::var_os(name).filter(|value| !value.to_string_lossy().trim().is_empty())
+}
+
+/// Resolves the platform default path without consulting the wizard's custom-path pointer.
+#[cfg(not(target_os = "linux"))]
+fn resolve_base_default_path(
+    portable_root: Option<PathBuf>,
+    appdata: Option<&std::ffi::OsStr>,
+    local_appdata: Option<&std::ffi::OsStr>,
+) -> PathBuf {
+    if let Some(root) = portable_root {
+        return root.join("config").join(SETTINGS_FILE_NAME);
+    }
+    if let Some(appdata) = appdata.filter(|value| !value.to_string_lossy().trim().is_empty()) {
+        return PathBuf::from(appdata).join("daiblos").join(SETTINGS_FILE_NAME);
+    }
+    if let Some(local_appdata) =
+        local_appdata.filter(|value| !value.to_string_lossy().trim().is_empty())
+    {
+        return PathBuf::from(local_appdata)
+            .join("daiblos")
+            .join(SETTINGS_FILE_NAME);
+    }
+    PathBuf::from("daiblos-settings.json")
+}
+
+fn read_config_path_override(pointer: &Path) -> Option<PathBuf> {
+    let raw = fs::read_to_string(pointer).ok()?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(trimmed))
+    }
+}
+
+fn write_config_path_override(pointer: &Path, selected: &Path) -> Result<(), String> {
+    let selected = selected
+        .to_str()
+        .ok_or_else(|| "config path is not valid Unicode".to_string())?;
+    if let Some(parent) = pointer.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("failed to create config dir `{}`: {e}", parent.display()))?;
+    }
+    let tmp = pointer.with_extension("tmp");
+    fs::write(&tmp, selected)
+        .map_err(|e| format!("failed to write config path `{}`: {e}", tmp.display()))?;
+    fs::rename(&tmp, pointer)
+        .map_err(|e| format!("failed to save config path `{}`: {e}", pointer.display()))?;
+    Ok(())
+}
+
+fn remove_config_path_override(pointer: &Path) -> Result<(), String> {
+    match fs::remove_file(pointer) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(format!(
+            "failed to reset config path `{}`: {err}",
+            pointer.display()
+        )),
+    }
+}
+
+/// Compares two config paths, tolerating case and slash differences on Windows.
+#[must_use]
+pub fn same_config_path(left: &Path, right: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        let normalize = |path: &Path| {
+            path.to_string_lossy()
+                .replace('/', "\\")
+                .trim_end_matches('\\')
+                .to_ascii_lowercase()
+        };
+        normalize(left) == normalize(right)
+    }
+    #[cfg(not(windows))]
+    {
+        left == right
+    }
+}
+
 impl AppSettings {
     /// Whether wallpapers keep a cache: without freeing their memory there is nothing to reload.
     #[must_use]
@@ -470,33 +559,127 @@ impl AppSettings {
         self.wallpaper_cache && self.pause_free_memory
     }
 
-    /// Returns the default per-user configuration path.
+    /// Returns the wizard-configurable default path before any custom path override.
     ///
     /// Portable builds keep `settings.json` in a `config` folder beside `daiblos.exe`.
-    /// Installed builds use `%LOCALAPPDATA%\daiblos\settings.json`.
+    /// Installed Windows builds use `%APPDATA%\daiblos\settings.json` (falling back to
+    /// `%LOCALAPPDATA%` only when `%APPDATA%` is unavailable). Linux uses
+    /// `$XDG_CONFIG_HOME/daiblos/settings.json`.
     #[must_use]
     #[cfg(not(target_os = "linux"))]
-    pub fn default_path() -> PathBuf {
-        if let Some(root) = crate::portable::app_data_dir() {
-            return root.join("config").join("settings.json");
-        }
-        if let Ok(local_appdata) = std::env::var("LOCALAPPDATA")
-            && !local_appdata.trim().is_empty()
-        {
-            return PathBuf::from(local_appdata)
-                .join("daiblos")
-                .join("settings.json");
-        }
-        PathBuf::from("daiblos-settings.json")
+    pub fn base_default_path() -> PathBuf {
+        let appdata = non_empty_env("APPDATA");
+        let local_appdata = non_empty_env("LOCALAPPDATA");
+        resolve_base_default_path(
+            crate::portable::app_data_dir(),
+            appdata.as_deref(),
+            local_appdata.as_deref(),
+        )
     }
 
     #[cfg(target_os = "linux")]
     #[must_use]
-    pub fn default_path() -> PathBuf {
+    pub fn base_default_path() -> PathBuf {
         crate::linux_paths::config_home()
-            .map(|p| p.join("daiblos/settings.json"))
+            .map(|p| p.join("daiblos").join(SETTINGS_FILE_NAME))
             .unwrap_or_else(|| PathBuf::from("daiblos-settings.json"))
     }
+
+    #[must_use]
+    fn config_path_pointer() -> PathBuf {
+        Self::base_default_path()
+            .parent()
+            .map_or_else(
+                || PathBuf::from(CONFIG_PATH_POINTER_FILE_NAME),
+                |dir| dir.join(CONFIG_PATH_POINTER_FILE_NAME),
+            )
+    }
+
+    /// Returns a custom settings file chosen in the setup wizard, if one is recorded.
+    #[must_use]
+    pub fn config_path_override() -> Option<PathBuf> {
+        read_config_path_override(&Self::config_path_pointer())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn legacy_default_path() -> Option<PathBuf> {
+        if crate::portable::app_data_dir().is_some() {
+            return None;
+        }
+        let local_appdata = non_empty_env("LOCALAPPDATA")?;
+        Some(
+            PathBuf::from(local_appdata)
+                .join("daiblos")
+                .join(SETTINGS_FILE_NAME),
+        )
+    }
+
+    #[cfg(target_os = "linux")]
+    fn legacy_default_path() -> Option<PathBuf> {
+        None
+    }
+
+    /// Returns the active per-user configuration path, including a wizard-selected override.
+    #[must_use]
+    pub fn default_path() -> PathBuf {
+        if let Some(custom) = Self::config_path_override() {
+            return custom;
+        }
+        let base = Self::base_default_path();
+        if !base.is_file()
+            && let Some(legacy) = Self::legacy_default_path()
+            && legacy.is_file()
+            && !same_config_path(&legacy, &base)
+        {
+            return legacy;
+        }
+        base
+    }
+
+    /// Records `selected` as the active settings file, or clears the override when it is
+    /// equal to the platform default path.
+    pub fn set_config_path_override(selected: &Path) -> Result<(), String> {
+        let pointer = Self::config_path_pointer();
+        if same_config_path(selected, &Self::base_default_path()) {
+            return remove_config_path_override(&pointer);
+        }
+        write_config_path_override(&pointer, selected)
+    }
+
+    /// Removes any wizard-selected custom settings path, restoring the platform default.
+    pub fn clear_config_path_override() -> Result<(), String> {
+        remove_config_path_override(&Self::config_path_pointer())
+    }
+
+    /// Moves a legacy `%LOCALAPPDATA%\daiblos\settings.json` into the new roaming default
+    /// location once, when no explicit config path has been chosen.
+    #[cfg(not(target_os = "linux"))]
+    pub fn migrate_legacy_default_path() {
+        if crate::portable::app_data_dir().is_some() || Self::config_path_override().is_some() {
+            return;
+        }
+        let base = Self::base_default_path();
+        if base.is_file() {
+            return;
+        }
+        let Some(legacy) = Self::legacy_default_path() else {
+            return;
+        };
+        if !legacy.is_file() {
+            return;
+        }
+        if let Some(parent) = base.parent()
+            && fs::create_dir_all(parent).is_err()
+        {
+            return;
+        }
+        if fs::rename(&legacy, &base).is_err() {
+            let _ = fs::copy(&legacy, &base);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn migrate_legacy_default_path() {}
 
     /// Loads settings from `path`, returning [`Self::default`] if the file does not exist yet.
     pub fn load_or_default(path: &Path) -> Result<Self, String> {
@@ -1110,6 +1293,58 @@ fn sanitize_lists(lists: &mut Vec<NamedPlaylist>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn config_path_pointer_roundtrips_and_clears() {
+        let dir = std::env::temp_dir().join(format!("frame-config-pointer-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let pointer = dir.join(CONFIG_PATH_POINTER_FILE_NAME);
+        assert_eq!(read_config_path_override(&pointer), None);
+
+        let custom = dir.join("custom folder").join(SETTINGS_FILE_NAME);
+        write_config_path_override(&pointer, &custom).expect("write pointer");
+        assert_eq!(read_config_path_override(&pointer), Some(custom.clone()));
+
+        remove_config_path_override(&pointer).expect("remove pointer");
+        assert_eq!(read_config_path_override(&pointer), None);
+        remove_config_path_override(&pointer).expect("missing pointer is fine");
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    #[test]
+    fn empty_config_path_pointer_is_ignored() {
+        let dir = std::env::temp_dir().join(format!("frame-config-empty-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("dir");
+        let pointer = dir.join(CONFIG_PATH_POINTER_FILE_NAME);
+        fs::write(&pointer, "  \n").expect("write");
+        assert_eq!(read_config_path_override(&pointer), None);
+        fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn windows_default_prefers_portable_then_roaming_appdata() {
+        let root = PathBuf::from(r"C:\portable");
+        let roaming = std::ffi::OsStr::new(r"C:\Users\me\AppData\Roaming");
+        let local = std::ffi::OsStr::new(r"C:\Users\me\AppData\Local");
+        assert_eq!(
+            resolve_base_default_path(Some(root.clone()), Some(roaming), Some(local)),
+            root.join("config").join(SETTINGS_FILE_NAME)
+        );
+        assert_eq!(
+            resolve_base_default_path(None, Some(roaming), Some(local)),
+            Path::new(roaming).join("daiblos").join(SETTINGS_FILE_NAME)
+        );
+        assert_eq!(
+            resolve_base_default_path(None, None, Some(local)),
+            Path::new(local).join("daiblos").join(SETTINGS_FILE_NAME)
+        );
+        assert_eq!(
+            resolve_base_default_path(None, Some(std::ffi::OsStr::new("  ")), None),
+            PathBuf::from("daiblos-settings.json")
+        );
+    }
 
     #[test]
     fn library_folders_are_cleaned_and_persist() {

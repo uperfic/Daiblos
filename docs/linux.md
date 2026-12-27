@@ -154,7 +154,10 @@ Do not distribute proprietary Wallpaper Engine assets or Workshop content.
 | Start at login | `XDG_CONFIG_HOME` | `$HOME/.config/autostart/io.github.uperfic.Daiblos.Manager.desktop` |
 
 Linux uses the default when the corresponding XDG variable is unset, empty
-or relative.
+or relative. The setup wizard can store `settings.json` in a custom folder; the
+selected path is recorded in `$XDG_CONFIG_HOME/daiblos/config-path` under the
+default config directory. Existing installs without that pointer keep using
+`$XDG_CONFIG_HOME/daiblos/settings.json`.
 
 Steam discovery checks `STEAM_PATH`, the XDG data directory's `Steam` folder,
 `~/.local/share/Steam`, `~/.steam/steam`, `~/.steam/root` and the standard
