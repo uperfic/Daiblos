@@ -1996,7 +1996,9 @@ impl UiApp {
     /// config folder so changing storage does not lose it.
     fn migrate_config_sibling_state(&self, old_settings: &std::path::Path) {
         let source = old_settings.with_file_name("static_wallpaper_backup.json");
-        let target = self.config_path.with_file_name("static_wallpaper_backup.json");
+        let target = self
+            .config_path
+            .with_file_name("static_wallpaper_backup.json");
         if !source.is_file() || target.exists() {
             return;
         }
@@ -2019,9 +2021,8 @@ impl UiApp {
         let Ok(json) = serde_json::to_string(selected.as_ref()) else {
             return;
         };
-        let script = format!(
-            "window.__frameConfigDirChosen && window.__frameConfigDirChosen({json});"
-        );
+        let script =
+            format!("window.__frameConfigDirChosen && window.__frameConfigDirChosen({json});");
         let _ = session.webview.evaluate_script(&script);
     }
 
@@ -3722,10 +3723,7 @@ impl UiApp {
                     session.window.request_close();
                 }
             }
-            UiRequest::WindowDrag {
-                screen_x,
-                screen_y,
-            } => {
+            UiRequest::WindowDrag { screen_x, screen_y } => {
                 #[cfg(target_os = "linux")]
                 if let Some(session) = self.session.as_ref() {
                     session.window.begin_drag(screen_x, screen_y);

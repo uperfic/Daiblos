@@ -20,9 +20,8 @@ pub mod youtube;
 
 pub use config::{
     AppRule, AppRuleAction, AppSettings, MONITOR_PLAYLIST_ALL, MONITOR_PLAYLIST_OFF,
-    MonitorPlaylistConfig, MonitorWallpaperAssignment, NamedPlaylist,
-    SETTINGS_SCHEMA_VERSION, WallpaperAudioOverride, WallpaperDisplayOverride,
-    normalize_wallpaper_key, same_config_path,
+    MonitorPlaylistConfig, MonitorWallpaperAssignment, NamedPlaylist, SETTINGS_SCHEMA_VERSION,
+    WallpaperAudioOverride, WallpaperDisplayOverride, normalize_wallpaper_key, same_config_path,
 };
 pub use files::{
     MAX_ASSET_BYTES, MAX_MANIFEST_BYTES, MAX_PACKAGE_BYTES, read_file, read_text_file,

@@ -63,6 +63,28 @@ Copy-Item $mpvDll "$stage\bin\libmpv-2.dll"
 Copy-Item "LICENSE" "$stage\LICENSE"
 Copy-Item "THIRD_PARTY_NOTICES.txt" "$stage\THIRD_PARTY_NOTICES.txt"
 
+# Never ship user configuration, caches, logs, or machine-specific files.
+$expectedStageFiles = @(
+    "bin\daiblos-tools.exe",
+    "bin\libmpv-2.dll",
+    "daiblos.exe",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.txt"
+) | Sort-Object
+$stageRoot = (Resolve-Path -LiteralPath $stage).Path.TrimEnd([char[]]@('\', '/'))
+$actualStageFiles = @(
+    Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {
+        $relative = $_.FullName.Substring($stageRoot.Length)
+        if ($relative.StartsWith('\') -or $relative.StartsWith('/')) {
+            $relative = $relative.Substring(1)
+        }
+        $relative.Replace('/', '\')
+    } | Sort-Object
+)
+if (Compare-Object $expectedStageFiles $actualStageFiles) {
+    throw "Release staging directory contains unexpected or missing files: $($actualStageFiles -join ', ')"
+}
+
 $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
 $msiOut = "dist\daiblos-$Tag-win64-setup.msi"
 $zipOut = "dist\daiblos-$Tag-win64-portable.zip"

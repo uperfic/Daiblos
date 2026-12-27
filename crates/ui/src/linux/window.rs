@@ -241,12 +241,8 @@ impl UiWindow {
 
     /// Starts a compositor move drag from the custom titlebar.
     pub fn begin_drag(&self, screen_x: f64, screen_y: f64) {
-        self.window.begin_move_drag(
-            1,
-            screen_x.round() as i32,
-            screen_y.round() as i32,
-            0,
-        );
+        self.window
+            .begin_move_drag(1, screen_x.round() as i32, screen_y.round() as i32, 0);
     }
 
     /// Starts a compositor edge-resize drag from the custom window border.

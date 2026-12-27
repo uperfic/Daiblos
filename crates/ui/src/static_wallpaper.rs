@@ -874,7 +874,10 @@ fn set_spi_desktop_wallpaper(path: &Path) -> Result<(), String> {
 /// wallpaper, otherwise a previously poisoned backup would keep restoring a stale live frame
 /// forever instead of the real Windows wallpaper.
 fn is_generated_still_path(path: &Path) -> bool {
-    let normalized = path.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let normalized = path
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase();
     let in_static_sync = normalized.contains("\\static-sync\\");
     let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
         return false;
@@ -1376,9 +1379,8 @@ mod tests {
 
     #[test]
     fn recognizes_generated_stills_and_sanitizes_poisoned_backup() {
-        let stale_monitor = PathBuf::from(
-            r"C:\Users\me\AppData\Local\frame-rust\static-sync\still_display1_7.png",
-        );
+        let stale_monitor =
+            PathBuf::from(r"C:\Users\me\AppData\Local\frame-rust\static-sync\still_display1_7.png");
         let current_still =
             PathBuf::from(r"C:\Users\me\AppData\Local\daiblos\static-sync\still_default_1.png");
         let global_backup = PathBuf::from(

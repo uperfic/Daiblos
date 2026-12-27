@@ -292,38 +292,19 @@ The Linux CI job builds against WebKitGTK and GTK. `wry` needs WebKitGTK 4.1
 
 ## Continuous integration and releases
 
-On every push and pull request to `main`, `.github/workflows/ci.yml` runs:
+`.github/workflows/ci.yml` runs on Windows for pushes and pull requests to `main` and `develop`:
 
 | Job | What it does |
 | --- | --- |
-| Windows fmt + clippy + test | unchanged |
-| Linux fmt + clippy + test | `cargo xtask ci`, `shellcheck` on the Linux scripts, the D-Bus tests against mock services |
-| Linux .deb build + install test | builds the `.deb` on Ubuntu 24.04, then in clean 24.04 and 26.04 containers installs it without recommended packages, checks it and removes it |
-| Arch Linux package build + install test | builds the `.pkg.tar.zst` in an Arch container, then checks installation, wallpaper rendering and removal in a clean Arch container |
+| Windows fmt + clippy + test | `cargo fmt --all -- --check`, strict Clippy and workspace tests |
+| Windows release package build | runs `scripts/build-release.ps1`, fetching the pinned libmpv build and producing the MSI, portable ZIP and checksums without running the self-update install test |
 
-The packaging jobs keep the Debian package as the `daiblos-deb` workflow
-artifact and the Arch package as `daiblos-arch` for seven days, so reviewers
-can try a pull request without building it. To run the packaging checks locally
-with Podman, use the following commands with an empty `dist` directory. If it
-contains older packages, pass the exact new archive path to each test.
-
-```sh
-scripts/linux/packaging/build-deb.sh
-CONTAINER_ENGINE=podman scripts/linux/packaging/test-deb-in-containers.sh dist/*.deb
-CONTAINER_ENGINE=podman scripts/linux/packaging/build-arch-in-container.sh
-CONTAINER_ENGINE=podman scripts/linux/packaging/test-arch-in-container.sh dist/daiblos-git-*.pkg.tar.zst
-```
-
-A locally built package depends on the libraries of the machine that built it, so the 24.04 check
-only passes for a package built on 24.04.
-
-To release, set the version in `Cargo.toml`, commit, and push the tag `v<version>`.
-`.github/workflows/release.yml` builds the Windows files and creates the release. When that
-succeeds, the Debian and Arch jobs check that the tag matches the workspace version, build and
-test their respective packages, attest them and attach them to the release. Each has its own
-checksum file, `SHA256SUMS-linux.txt` for Debian and `SHA256SUMS-arch.txt` for Arch.
-`SHA256SUMS.txt` stays as the Windows job wrote it, because the Windows updater reads it.
-If either Linux job fails, rerun the failed job.
+Linux packages are still built locally from source; the Linux packaging scripts remain under
+`scripts/linux/`. The release workflow (`.github/workflows/release.yml`) can be started manually
+with `workflow_dispatch` (version, pre-release flag and release-notes file) and currently publishes
+Windows MSI/ZIP artifacts only. `scripts/build-release.ps1` stages only the two executables,
+`libmpv-2.dll`, `LICENSE` and `THIRD_PARTY_NOTICES.txt`, and fails if any other file is present.
+Tag pushes matching `v*` remain supported by the workflow for later releases.
 
 No AppImage is released: `build-appimage.sh` does not bundle WebKitGTK or libmpv, so the image
 does not start on a system without them.

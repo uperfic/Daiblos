@@ -1678,9 +1678,8 @@ fn run_media_with_builtin_webview(
     }
     daiblos_desktop_host::lower_process_priority_below_normal();
 
-    let mut other_audio_mon =
-        (watch_other_audio && !daiblos_web::is_image_media_path(media_path))
-            .then(start_other_audio_monitor);
+    let mut other_audio_mon = (watch_other_audio && !daiblos_web::is_image_media_path(media_path))
+        .then(start_other_audio_monitor);
     let start = Instant::now();
     let pause_poll_interval = Duration::from_millis(500);
     let mut last_pause_check = Instant::now();

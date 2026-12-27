@@ -291,13 +291,8 @@ pub fn save_youtube_stream_wallpaper(
         let ytdlp_path =
             find_external_ytdlp().ok_or_else(|| missing_ytdlp_message().to_string())?;
         let meta_json = fetch_metadata_json(&ytdlp_path, &parsed.canonical_url, Some(cancel))?;
-        let preview = parse_youtube_preview_json(
-            &meta_json,
-            &vid,
-            &parsed.canonical_url,
-            source,
-            false,
-        )?;
+        let preview =
+            parse_youtube_preview_json(&meta_json, &vid, &parsed.canonical_url, source, false)?;
         title_out = preview.title.clone();
 
         let target_dir = external_downloads_dir().join(&parsed.folder_slug);
@@ -317,13 +312,8 @@ pub fn save_youtube_stream_wallpaper(
         };
         manifest.save_to_dir(&target_dir)?;
 
-        let preview_name = save_sanitized_thumbnail(
-            &target_dir,
-            source,
-            &vid,
-            &preview.thumbnail_url,
-        )
-        .ok();
+        let preview_name =
+            save_sanitized_thumbnail(&target_dir, source, &vid, &preview.thumbnail_url).ok();
 
         let mut tags = vec![source.display_name().to_string(), "Stream".to_string()];
         if preview.is_live {
@@ -441,13 +431,8 @@ where
         });
 
         let meta_json = fetch_metadata_json(&ytdlp_path, &parsed.canonical_url, Some(cancel))?;
-        let preview = parse_youtube_preview_json(
-            &meta_json,
-            &vid,
-            &parsed.canonical_url,
-            source,
-            false,
-        )?;
+        let preview =
+            parse_youtube_preview_json(&meta_json, &vid, &parsed.canonical_url, source, false)?;
         if preview.is_live {
             return Err(
                 "Livestreams cannot be downloaded as a local file. Paste a regular YouTube or Bilibili video URL."
@@ -585,13 +570,8 @@ where
         // Remove `stream.json` if switching an existing stream entry to a local download.
         let _ = fs::remove_file(target_dir.join(STREAM_MANIFEST_FILE));
         // Fetch thumbnail strictly from allow-listed provider CDN hosts and re-encode.
-        let preview_name = save_sanitized_thumbnail(
-            &target_dir,
-            source,
-            &vid,
-            &preview.thumbnail_url,
-        )
-        .ok();
+        let preview_name =
+            save_sanitized_thumbnail(&target_dir, source, &vid, &preview.thumbnail_url).ok();
 
         let mut desc_parts = Vec::new();
         if !preview.channel.is_empty() {

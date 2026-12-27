@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use daiblos_desktop_host::MonitorInfo;
 use daiblos_scene::{
-    AppRule, AppSettings, ComboOption, LibraryScanResult, MonitorPlaylistConfig,
-    NamedPlaylist, ProjectProperty, WallpaperLibraryEntry, WallpaperType,
-    is_inside_relative, normalize_wallpaper_key,
+    AppRule, AppSettings, ComboOption, LibraryScanResult, MonitorPlaylistConfig, NamedPlaylist,
+    ProjectProperty, WallpaperLibraryEntry, WallpaperType, is_inside_relative,
+    normalize_wallpaper_key,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -507,7 +507,6 @@ pub enum UiRequest {
         /// Dropped paths.
         paths: Vec<String>,
     },
-
 }
 
 fn default_true_ipc() -> bool {
@@ -1710,7 +1709,6 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(req5, UiRequest::FetchExternalSource { .. }));
-
     }
 
     #[test]

@@ -182,7 +182,10 @@ const UI_TEXT_ASSETS: &[(&str, &str, &str)] = &[
 
 const ICON_ASSETS: &[(&str, &str)] = &[
     ("icons/play.svg", include_str!("../frontend/icons/play.svg")),
-    ("icons/pause.svg", include_str!("../frontend/icons/pause.svg")),
+    (
+        "icons/pause.svg",
+        include_str!("../frontend/icons/pause.svg"),
+    ),
     ("icons/fav.svg", include_str!("../frontend/icons/fav.svg")),
     (
         "icons/fav-fill.svg",
@@ -204,7 +207,10 @@ const ICON_ASSETS: &[(&str, &str)] = &[
         "icons/select-caret.svg",
         include_str!("../frontend/icons/select-caret.svg"),
     ),
-    ("icons/check.svg", include_str!("../frontend/icons/check.svg")),
+    (
+        "icons/check.svg",
+        include_str!("../frontend/icons/check.svg"),
+    ),
     (
         "icons/select-caret-muted.svg",
         include_str!("../frontend/icons/select-caret-muted.svg"),
@@ -268,9 +274,8 @@ pub fn serve_ui_request(
     let raw_path = request.uri().path();
     let trimmed = raw_path.trim_start_matches('/');
 
-    if let Some(&(_, content_type, body)) = UI_TEXT_ASSETS
-        .iter()
-        .find(|(path, _, _)| *path == trimmed)
+    if let Some(&(_, content_type, body)) =
+        UI_TEXT_ASSETS.iter().find(|(path, _, _)| *path == trimmed)
     {
         return text_response(StatusCode::OK, content_type, body);
     }
@@ -1450,7 +1455,9 @@ mod tests {
                 .nth(1)
                 .or_else(|| line.split("src=\"").nth(1));
             let Some(reference) = reference else { continue };
-            let Some((path, _)) = reference.split_once('"') else { continue };
+            let Some((path, _)) = reference.split_once('"') else {
+                continue;
+            };
             if path.starts_with("css/") || path.starts_with("js/") {
                 assert!(
                     UI_TEXT_ASSETS.iter().any(|(asset, _, _)| *asset == path),

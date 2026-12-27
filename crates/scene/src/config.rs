@@ -484,7 +484,9 @@ fn resolve_base_default_path(
         return root.join("config").join(SETTINGS_FILE_NAME);
     }
     if let Some(appdata) = appdata.filter(|value| !value.to_string_lossy().trim().is_empty()) {
-        return PathBuf::from(appdata).join("daiblos").join(SETTINGS_FILE_NAME);
+        return PathBuf::from(appdata)
+            .join("daiblos")
+            .join(SETTINGS_FILE_NAME);
     }
     if let Some(local_appdata) =
         local_appdata.filter(|value| !value.to_string_lossy().trim().is_empty())
@@ -587,12 +589,10 @@ impl AppSettings {
 
     #[must_use]
     fn config_path_pointer() -> PathBuf {
-        Self::base_default_path()
-            .parent()
-            .map_or_else(
-                || PathBuf::from(CONFIG_PATH_POINTER_FILE_NAME),
-                |dir| dir.join(CONFIG_PATH_POINTER_FILE_NAME),
-            )
+        Self::base_default_path().parent().map_or_else(
+            || PathBuf::from(CONFIG_PATH_POINTER_FILE_NAME),
+            |dir| dir.join(CONFIG_PATH_POINTER_FILE_NAME),
+        )
     }
 
     /// Returns a custom settings file chosen in the setup wizard, if one is recorded.
