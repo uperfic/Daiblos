@@ -247,11 +247,11 @@
   min-width: 0;
   flex: 1 1 240px;
 }
-.ob-storage-path {
+.ob-storage-input {
+  width: 100%;
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: 11.5px;
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
 }
 .ob-storage-default {
   font-size: 11.5px;

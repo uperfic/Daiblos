@@ -4269,18 +4269,24 @@
       : t("ob.next", "Next");
   }
 
-  function renderOnboardingConfigPath() {
+  function updateOnboardingConfigButtons() {
     const ob = state.onboarding;
-    const pathEl = document.getElementById("ob-config-path");
-    if (pathEl) pathEl.textContent = ob.configDir || ob.defaultConfigDir || "";
-    const defaultEl = document.getElementById("ob-config-default-path");
-    if (defaultEl) defaultEl.textContent = ob.defaultConfigDir || "";
     const resetBtn = document.getElementById("ob-btn-reset-config");
     if (resetBtn) {
-      resetBtn.hidden = !ob.configDir
+      const current = String(ob.configDir || "").trim();
+      resetBtn.hidden = !current
         || !ob.defaultConfigDir
-        || normPath(ob.configDir) === normPath(ob.defaultConfigDir);
+        || normPath(current) === normPath(ob.defaultConfigDir);
     }
+  }
+
+  function renderOnboardingConfigPath() {
+    const ob = state.onboarding;
+    const inputEl = document.getElementById("ob-config-dir");
+    if (inputEl) inputEl.value = ob.configDir || ob.defaultConfigDir || "";
+    const defaultEl = document.getElementById("ob-config-default-path");
+    if (defaultEl) defaultEl.textContent = ob.defaultConfigDir || "";
+    updateOnboardingConfigButtons();
   }
 
   function finishOnboarding(openDiscoverAfter) {
@@ -4307,7 +4313,7 @@
       start_with_windows: ob.startWindows,
       sync_windows_wallpaper: ob.syncWindowsWallpaper,
       sync_windows_lockscreen: ob.syncWindowsLockscreen,
-      config_dir: ob.configDir || null,
+      config_dir: String(ob.configDir || "").trim() || ob.defaultConfigDir || null,
     });
 
     if (openDiscoverAfter) {
@@ -5193,6 +5199,13 @@
     });
     document.getElementById("ob-btn-discover").addEventListener("click", () => finishOnboarding(true));
     document.getElementById("ob-btn-skip").addEventListener("click", () => finishOnboarding(false));
+    const obConfigInput = document.getElementById("ob-config-dir");
+    if (obConfigInput) {
+      obConfigInput.addEventListener("input", () => {
+        state.onboarding.configDir = obConfigInput.value;
+        updateOnboardingConfigButtons();
+      });
+    }
     const obBrowseConfig = document.getElementById("ob-btn-browse-config");
     if (obBrowseConfig) {
       obBrowseConfig.addEventListener("click", () => post({ cmd: "browseFolder", target: "configDir" }));
