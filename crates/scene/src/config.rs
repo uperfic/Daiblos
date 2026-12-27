@@ -1,4 +1,6 @@
-//! Persistent user configuration (`%APPDATA%\daiblos\settings.json`) with atomic writes.
+//! Persistent user configuration (`%LOCALAPPDATA%\daiblos\settings.json`, portable:
+//! `<exe dir>\config\settings.json`, Linux: `$XDG_CONFIG_HOME/daiblos/settings.json`) with
+//! atomic writes.
 //!
 //! Stores global engine preferences (FPS, audio volume/mute, pause policy, GPU preference,
 //! extra library folders) alongside per-monitor wallpaper assignments and per-wallpaper
@@ -255,38 +257,6 @@ pub struct MonitorWallpaperAssignment {
     pub property_overrides: BTreeMap<String, Value>,
 }
 
-fn default_true() -> bool {
-    true
-}
-
-const fn default_music_volume() -> f32 {
-    0.8
-}
-
-/// A music track managed by the built-in desktop music player.
-///
-/// The audio file lives under the managed music cache directory and is served to the
-/// floating player through the `music/<id>` custom-protocol route.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct MusicTrack {
-    /// Stable track identifier derived from the canonical origin URL.
-    pub id: String,
-    /// Display title reported by the media extractor or the URL host.
-    pub title: String,
-    /// Uploader / artist name, if reported by the media extractor.
-    #[serde(default)]
-    pub artist: String,
-    /// Human-readable source label (e.g. `"YouTube"`, `"Bilibili"`, or a website host).
-    pub source: String,
-    /// Canonical origin URL used for duplicate detection and re-downloads.
-    pub origin_url: String,
-    /// Audio file name relative to the managed music directory.
-    pub file_name: String,
-    /// Track duration in seconds (`0.0` when unknown).
-    #[serde(default)]
-    pub duration_secs: f64,
-}
-
 /// Top-level persistent `daiblos` configuration.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -431,24 +401,6 @@ pub struct AppSettings {
     /// Optional per-display playlist and interval overrides keyed by display device name (#78).
     #[serde(default)]
     pub monitor_playlists: BTreeMap<String, MonitorPlaylistConfig>,
-    /// Imported music tracks played by the built-in desktop music player.
-    #[serde(default)]
-    pub music_tracks: Vec<MusicTrack>,
-    /// Currently selected music track ID.
-    #[serde(default)]
-    pub music_current_id: Option<String>,
-    /// Music player volume (`0.0..=1.0`).
-    #[serde(default = "default_music_volume")]
-    pub music_volume: f32,
-    /// Repeat the music queue when the last track finishes.
-    #[serde(default = "default_true")]
-    pub music_loop: bool,
-    /// Whether the floating desktop music player is visible.
-    #[serde(default)]
-    pub music_visible: bool,
-    /// Whether the floating desktop music player is collapsed to transport controls only.
-    #[serde(default)]
-    pub music_minimized: bool,
 }
 
 impl Default for AppSettings {
@@ -507,12 +459,6 @@ impl Default for AppSettings {
             library_folders: Vec::new(),
             active_playlist_id: None,
             monitor_playlists: BTreeMap::new(),
-            music_tracks: Vec::new(),
-            music_current_id: None,
-            music_volume: default_music_volume(),
-            music_loop: true,
-            music_visible: false,
-            music_minimized: false,
         }
     }
 }
@@ -525,16 +471,21 @@ impl AppSettings {
     }
 
     /// Returns the default per-user configuration path.
+    ///
+    /// Portable builds keep `settings.json` in a `config` folder beside `daiblos.exe`.
+    /// Installed builds use `%LOCALAPPDATA%\daiblos\settings.json`.
     #[must_use]
     #[cfg(not(target_os = "linux"))]
     pub fn default_path() -> PathBuf {
         if let Some(root) = crate::portable::app_data_dir() {
-            return root.join("settings.json");
+            return root.join("config").join("settings.json");
         }
-        if let Ok(appdata) = std::env::var("APPDATA")
-            && !appdata.trim().is_empty()
+        if let Ok(local_appdata) = std::env::var("LOCALAPPDATA")
+            && !local_appdata.trim().is_empty()
         {
-            return PathBuf::from(appdata).join("daiblos").join("settings.json");
+            return PathBuf::from(local_appdata)
+                .join("daiblos")
+                .join("settings.json");
         }
         PathBuf::from("daiblos-settings.json")
     }

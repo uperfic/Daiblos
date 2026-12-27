@@ -1,0 +1,305 @@
+/* ── Controls: buttons, fields, segmented, switch, slider, checkboxes ────── */
+.win-btn, .win-btn-accent, .win-icon-btn, .win-select, .filter-toggle-btn,
+.we-search input, .win-input, .yt-url-input, .win-pivot, .density-group { border-radius: var(--r-ctl); }
+.win-btn, .win-btn-accent {
+  height: 30px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  transition: background 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out), box-shadow 150ms ease;
+}
+.win-btn {
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+.win-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+.win-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+}
+.win-btn-accent {
+  background: linear-gradient(180deg, #2f9bff, #0a84ff);
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.win-btn-accent:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4aa7ff, #1e8fff);
+}
+.win-btn:active:not(:disabled), .win-btn-accent:active:not(:disabled), .win-icon-btn:active:not(:disabled) { transform: scale(0.97); }
+.win-icon-btn {
+  border-radius: var(--r-ctl);
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.win-icon-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.win-icon-btn.is-active {
+  background: var(--accent-subtle);
+  border-color: rgba(10, 132, 255, 0.5);
+  color: var(--accent-hover);
+}
+.we-search input, .win-input, .yt-url-input, .win-select {
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+.we-search input:focus, .win-input:focus, .yt-url-input:focus, .win-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.28);
+  background: rgba(0, 0, 0, 0.28);
+}
+.we-search input::placeholder, .win-input::placeholder, .yt-url-input::placeholder { color: var(--text-tertiary); }
+.win-seg {
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.055);
+  gap: 2px;
+}
+.win-seg.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.filter-toggle-btn {
+  background: rgba(255, 255, 255, 0.075);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+.filter-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+/* iOS-style switch */
+.win-toggle {
+  width: 42px;
+  height: 24px;
+}
+.win-toggle-track {
+  inset: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 180ms ease;
+}
+.win-toggle-track::before {
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 3px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  transition: transform 200ms cubic-bezier(0.25, 0.8, 0.25, 1), width 90ms ease;
+}
+.win-toggle:hover .win-toggle-track::before {
+  width: 18px;
+}
+.win-toggle input:checked + .win-toggle-track {
+  background: var(--status-live);
+  border-color: transparent;
+}
+.win-toggle input:checked + .win-toggle-track::before {
+  transform: translateX(18px);
+  background: #fff;
+}
+.win-toggle input:focus-visible + .win-toggle-track { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.35); }
+.win-slider {
+  accent-color: var(--accent);
+}
+.win-slider::-webkit-slider-thumb {
+  background: #fff;
+  border: none;
+  width: 16px;
+  height: 16px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+}
+.we-check input[type="checkbox"], .inline-check input[type="checkbox"] {
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.we-check input[type="checkbox"]:checked, .inline-check input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent) url("/icons/check.svg") center / 14px no-repeat;
+}
+:is(button, input, select, .wp-card, .win-toggle input + span):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.meta-chip, .rule-badge, .quick-chip, .upd-ver-pill, .kbd-badge { border-radius: 7px; }
+.folder-chip {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.folder-chip.is-active {
+  background: var(--accent-subtle);
+  border-color: rgba(10, 132, 255, 0.5);
+}
+.folder-input {
+  background: rgba(0, 0, 0, 0.24);
+}
+/* ── Wallpaper tiles ──────────────────────────────────────────────────────── */
+.wp-card {
+  border-radius: var(--r-card);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  transition: box-shadow 220ms var(--ease-out), transform 220ms var(--ease-out), border-color 220ms ease;
+}
+.wp-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+.wp-card.is-selected {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--accent), 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+.wp-card-img {
+  transition: transform 500ms var(--ease-out);
+}
+.wp-card:hover .wp-card-img { transform: scale(1.04); }
+.wp-card-footer {
+  padding: 28px 12px 10px;
+  background: linear-gradient(to top, rgba(8, 10, 14, 0.86), rgba(8, 10, 14, 0.32) 62%, transparent);
+}
+.card-fav-btn, .insp-fav-btn { border-radius: 999px; background: rgba(16, 16, 20, 0.62); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+/* ── Inspector, settings, displays ────────────────────────────────────────── */
+.insp-preview-wrap, .monitor-canvas, .display-info-card, .win-card, .win-setting-card,
+.insp-card, .prop-row, .yt-card, .yt-status-banner, .yt-progress-card { border-radius: var(--r-card); }
+.insp-card, .prop-row { background: rgba(255, 255, 255, 0.045); border-color: transparent; }
+.win-setting-card, .win-card, .display-info-card, .yt-card, .yt-progress-card, .settings-subnav {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.075);
+}
+.settings-stack {
+  gap: 0;
+}
+.settings-stack > .win-setting-card { border-radius: 0; border-top-width: 0; }
+.settings-stack > .win-setting-card:first-child { border-top-width: 1px; border-radius: var(--r-card) var(--r-card) 0 0; }
+.settings-stack > .win-setting-card:last-child { border-radius: 0 0 var(--r-card) var(--r-card); }
+.settings-stack > .win-setting-card:only-child { border-radius: var(--r-card); }
+.settings-subnav {
+  border-radius: 12px;
+}
+.settings-subtab {
+  border-radius: 8px;
+}
+.settings-subtab.is-active {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.monitor-canvas {
+  background: rgba(0, 0, 0, 0.20);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.monitor-rect {
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.monitor-rect:hover { background: rgba(255, 255, 255, 0.15); border-color: var(--accent); }
+.display-kv {
+  gap: var(--sp-sm);
+}
+/* Apple-style select (native popup is replaced with a floating menu in app.js) */
+.win-select {
+  background: var(--control-fill);
+  border: 1px solid var(--stroke-card);
+  border-top-color: var(--stroke-top);
+  border-radius: var(--r-ctl);
+  color: var(--text-primary);
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 30px;
+  padding: 0 28px 0 11px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  background-image: url("/icons/select-caret-muted.svg");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-color: rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+.win-select:hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.10); }
+.win-select:disabled { opacity: 0.45; cursor: default; }
+.win-select-sm {
+  padding: 0 8px;
+  height: 26px;
+  line-height: 24px;
+  font-size: 12px;
+  padding-right: 25px;
+  background-position: right 8px center;
+}
+.apple-select-menu {
+  position: fixed;
+  z-index: 100000;
+  min-width: 160px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: min(320px, calc(100vh - 16px));
+  overflow-y: auto;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: rgba(44, 44, 48, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 11px;
+  -webkit-backdrop-filter: blur(34px) saturate(1.7);
+  backdrop-filter: blur(34px) saturate(1.7);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.48), var(--glass-light);
+  animation: apple-menu-in 120ms var(--ease-out);
+}
+.apple-select-menu[hidden] { display: none; }
+@keyframes apple-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.apple-select-option {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 9px 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.apple-select-option .apple-select-check {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: #fff;
+  opacity: 0;
+}
+.apple-select-option.is-selected { font-weight: 500; }
+.apple-select-option.is-selected .apple-select-check { opacity: 1; }
+.apple-select-option:hover:not(:disabled),
+.apple-select-option.is-highlighted:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+}
+.apple-select-option:disabled { opacity: 0.4; cursor: default; }

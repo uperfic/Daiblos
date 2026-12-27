@@ -1,0 +1,179 @@
+/* ── Shell base layout: sidebar, toolbar, window shell ───────────────────── */
+.live-pill {
+  display: flex;
+  align-items: center;
+  flex: 0 1 260px;
+  max-width: 260px;
+  min-width: 0;
+  overflow: hidden;
+}
+.status-dot { border-radius: 50%; flex-shrink: 0; }
+.status-dot.is-running { background: var(--status-live); }
+.status-dot.is-paused { background: var(--status-paused); }
+.status-dot.is-stopped { background: var(--text-tertiary); }
+.status-dot.is-error { background: var(--status-error); }
+.live-title { color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-meta { font-family: var(--font-mono); color: var(--text-tertiary); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.transport-group { display: flex; align-items: center; flex-shrink: 0; }
+.import-wrap { position: relative; }
+.import-caret { opacity: 0.72; transition: transform 140ms ease; }
+#btn-import.is-open .import-caret { transform: rotate(180deg); }
+@keyframes flyout-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* Main Content Frame */
+.content-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+/* ── Shared WinUI 3 Controls ─────────────────────────────────────────────── */
+.win-btn, .win-btn-accent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.win-btn {
+  border-top-color: var(--stroke-top);
+}
+.win-btn-accent {
+  border-bottom-color: rgba(0, 0, 0, 0.25);
+}
+.win-btn:disabled, .win-btn-accent:disabled, .win-icon-btn:disabled { opacity: 0.36; cursor: default; }
+.btn-sm { height: 29px; padding: 0 11px; font-size: 12.5px; }
+.win-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  width: 28px;
+  flex-shrink: 0;
+  border-top-color: var(--stroke-top);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 80ms ease, color 80ms ease, border-color 80ms ease;
+}
+.win-icon-btn.is-danger-hover:hover:not(:disabled) { background: rgba(255, 99, 105, 0.14); border-color: rgba(255, 99, 105, 0.4); color: var(--status-error); }
+/* High-contrast WE-style Search Box */
+.we-search {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+  max-width: 340px;
+}
+.we-search input, .win-input {
+  width: 100%;
+  height: 32px;
+  background: var(--input-fill);
+  border: 1px solid var(--stroke-card);
+  border-bottom: 1px solid var(--stroke-input-bottom);
+  border-radius: 3px;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  padding: 0 10px;
+  outline: none;
+  user-select: text;
+}
+.we-search input { padding: 0 34px 0 11px; }
+.we-search input:focus, .win-input:focus {
+  background: var(--input-focus);
+  border-bottom: 2px solid var(--accent);
+}
+.search-icon {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.search-clear {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  font-size: 15px;
+  cursor: pointer;
+}
+.search-clear:hover { color: var(--text-primary); }
+.num-input { width: 68px; font-family: var(--font-mono); text-align: end; }
+.win-select:hover { background: var(--control-hover); }
+.win-select option { background: #262a32; color: #ffffff; }
+.win-pivot, .density-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 2px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--stroke-subtle);
+  border-radius: 4px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.win-seg {
+  height: 26px;
+  border: none;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.win-seg:hover { color: var(--text-primary); }
+.toolbar-spacer { flex: 1; }
+.pager { display: inline-flex; align-items: center; gap: 8px; }
+.pager-label { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
+.ws-more { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 16px 0 4px; font-size: 12.5px; color: var(--text-secondary); }
+/* Authentic Windows 11 ToggleSwitch */
+.win-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.win-toggle input { opacity: 0; width: 0; height: 0; }
+.win-toggle-track {
+  position: absolute;
+}
+.win-toggle-track::before {
+  content: "";
+  position: absolute;
+  border-radius: 99px;
+}
+/* Authentic Windows 11 Filled-Track Slider */
+.win-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--pct, 50%), rgba(255, 255, 255, 0.28) var(--pct, 50%), rgba(255, 255, 255, 0.28) 100%);
+  outline: none;
+  cursor: pointer;
+}
+.win-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 50%;
+  transition: border-width 90ms ease;
+}
+.win-slider:hover::-webkit-slider-thumb { border-width: 3px; }
+.win-slider:active::-webkit-slider-thumb { border-width: 5px; }

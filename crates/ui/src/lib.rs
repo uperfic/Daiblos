@@ -21,8 +21,6 @@ mod icons;
 #[cfg(any(windows, target_os = "linux"))]
 #[cfg_attr(target_os = "linux", path = "linux/instance.rs")]
 pub mod instance;
-pub mod music;
-pub mod music_overlay;
 #[cfg(any(windows, target_os = "linux"))]
 pub mod ipc;
 #[cfg(target_os = "linux")]

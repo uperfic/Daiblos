@@ -35,13 +35,10 @@ use crate::catalog::{install_catalog_wallpaper, list_free_catalog};
 use crate::hotkeys::{GlobalHotkeys, HotkeyAction};
 use crate::i18n::{tr_fmt, tr_or};
 use crate::instance::SingleInstanceGuard;
-use daiblos_scene::config::MusicTrack;
 use crate::ipc::{
-    UiMusicState, UiMusicStatus, UiMusicTrack, UiRequest, UiSettingsDto, UiStateSnapshot, UiToast,
-    UiWallpaperItem, build_library_items, build_monitor_items, is_managed_deletable_path,
-    resolve_existing_dir,
+    UiRequest, UiSettingsDto, UiStateSnapshot, UiToast, UiWallpaperItem, build_library_items,
+    build_monitor_items, is_managed_deletable_path, resolve_existing_dir,
 };
-use crate::music_overlay::MusicOverlaySession;
 #[cfg(target_os = "linux")]
 use crate::protocol::is_trusted_ui_url;
 #[cfg(windows)]
@@ -95,7 +92,8 @@ pub struct UiAppConfig {
     pub auto_resume: bool,
     /// Optional time limit in seconds (useful for automated smoke tests).
     pub max_seconds: Option<u64>,
-    /// Override path for `settings.json` (defaults to `%APPDATA%\daiblos\settings.json`).
+    /// Override path for `settings.json` (defaults to `%LOCALAPPDATA%\daiblos\settings.json`,
+    /// or `<exe dir>\config\settings.json` in portable mode).
     pub config_path: Option<PathBuf>,
 }
 
@@ -423,13 +421,6 @@ impl UiSession {
         let _ = self.webview.evaluate_script(&script);
     }
 
-    fn push_music_state(&self, json: &str) {
-        let script = format!(
-            "window.__frameReceiveMusicState && window.__frameReceiveMusicState({json});"
-        );
-        let _ = self.webview.evaluate_script(&script);
-    }
-
     #[cfg(target_os = "linux")]
     fn push_setup(&self, notice: crate::linux::setup::SetupNotice) {
         let Ok(json) = serde_json::to_string(&notice) else {
@@ -628,16 +619,6 @@ pub struct UiApp {
     yt_probe_cancel: Arc<AtomicBool>,
     yt_dl_cancel: Arc<AtomicBool>,
     yt_task_active: bool,
-    music_import_tx: Sender<Result<MusicTrack, String>>,
-    music_import_rx: Receiver<Result<MusicTrack, String>>,
-    music_importing: bool,
-    music_playing: bool,
-    music_position: f64,
-    music_duration: f64,
-    music_seek_seq: u64,
-    music_seek_position: f64,
-    music_status: Option<UiMusicStatus>,
-    music_overlay: Option<MusicOverlaySession>,
     update_tx: Sender<UpdateCheckResult>,
     update_rx: Receiver<UpdateCheckResult>,
     update_progress_tx: Sender<UpdateDownloadProgress>,
@@ -790,7 +771,6 @@ impl UiApp {
         let (yt_dl_tx, yt_dl_rx) = mpsc::channel();
         let yt_probe_cancel = Arc::new(AtomicBool::new(false));
         let yt_dl_cancel = Arc::new(AtomicBool::new(false));
-        let (music_import_tx, music_import_rx) = mpsc::channel();
         let (update_tx, update_rx) = mpsc::channel();
         let (update_progress_tx, update_progress_rx) = mpsc::channel();
         let (install_update_tx, install_update_rx) = mpsc::channel();
@@ -851,16 +831,6 @@ impl UiApp {
             yt_probe_cancel,
             yt_dl_cancel,
             yt_task_active: false,
-            music_import_tx,
-            music_import_rx,
-            music_importing: false,
-            music_playing: false,
-            music_position: 0.0,
-            music_duration: 0.0,
-            music_seek_seq: 0,
-            music_seek_position: 0.0,
-            music_status: None,
-            music_overlay: None,
             update_tx,
             update_rx,
             update_progress_tx,
@@ -907,7 +877,6 @@ impl UiApp {
         }
 
         app.rescan_library();
-        app.refresh_music_registry();
         trim_process_working_set();
         #[cfg(target_os = "linux")]
         {
@@ -962,12 +931,6 @@ impl UiApp {
         let started = Instant::now();
         let mut last_telemetry = Instant::now();
         let mut last_workshop_watch = Instant::now();
-        // The floating player stays closed on launch until the user opens it.
-        if self.settings.music_visible {
-            self.settings.music_visible = false;
-            self.save_settings();
-            self.push_music_state();
-        }
 
         while self.running {
             if let Some(limit) = self.config.max_seconds
@@ -1066,10 +1029,7 @@ impl UiApp {
                 self.push_state_to_ui(None);
             }
 
-            // 4. Drain completed background Steam Workshop, external free sources, music import, update check, and MSI download results.
-            while let Ok(result) = self.music_import_rx.try_recv() {
-                self.finish_music_import(result);
-            }
+            // 4. Drain completed background Steam Workshop, external free sources, update check, and MSI download results.
             while let Ok(page_res) = self.workshop_rx.try_recv() {
                 if let Some(ref err) = page_res.error {
                     tracing::warn!("steam workshop fetch failed: {err}");
@@ -1891,7 +1851,6 @@ impl UiApp {
             toast,
         };
         session.push_state(&snapshot);
-        self.push_music_state();
         #[cfg(windows)]
         session.push_vulkan_notice();
         #[cfg(target_os = "linux")]
@@ -1988,350 +1947,7 @@ impl UiApp {
         false
     }
 
-    fn refresh_music_registry(&self) {
-        let mut paths = std::collections::HashMap::new();
-        for track in &self.settings.music_tracks {
-            let path = crate::music::track_audio_path(track);
-            if path.is_file() {
-                paths.insert(track.id.clone(), path);
-            }
-        }
-        self.previews.replace_music(paths);
-    }
-
-    fn music_ui_state(&self) -> UiMusicState {
-        let tracks: Vec<UiMusicTrack> = self
-            .settings
-            .music_tracks
-            .iter()
-            .map(|t| UiMusicTrack {
-                id: t.id.clone(),
-                title: t.title.clone(),
-                artist: t.artist.clone(),
-                source: t.source.clone(),
-                duration_secs: t.duration_secs,
-            })
-            .collect();
-        let current_id = self
-            .settings
-            .music_current_id
-            .as_ref()
-            .filter(|id| self.settings.music_tracks.iter().any(|t| &t.id == *id))
-            .cloned();
-        let selected = current_id.as_ref().and_then(|id| {
-            self.settings.music_tracks.iter().find(|t| &t.id == id)
-        });
-        let duration = if self.music_duration > 0.0 {
-            self.music_duration
-        } else {
-            selected.map_or(0.0, |t| t.duration_secs)
-        };
-        UiMusicState {
-            tracks,
-            current_id,
-            volume: self.settings.music_volume.clamp(0.0, 1.0),
-            loop_enabled: self.settings.music_loop,
-            visible: self.settings.music_visible,
-            minimized: self.settings.music_minimized,
-            playing: self.music_playing,
-            position: self.music_position.max(0.0),
-            duration: duration.max(0.0),
-            seek_seq: self.music_seek_seq,
-            seek_position: self.music_seek_position,
-            importing: self.music_importing,
-            status: self.music_status.clone(),
-            language: self.settings.language.clone(),
-            platform: std::env::consts::OS,
-        }
-    }
-
-    fn push_music_state(&self) {
-        let Ok(json) = serde_json::to_string(&self.music_ui_state()) else {
-            return;
-        };
-        if let Some(session) = &self.session {
-            session.push_music_state(&json);
-        }
-        if let Some(overlay) = &self.music_overlay {
-            overlay.push_state_json(&json);
-        }
-    }
-
-    /// Creates the floating music WebView (once) if the platform supports it.
-    fn ensure_music_overlay(&mut self) {
-        if self.music_overlay.is_none() {
-            match MusicOverlaySession::open(
-                self.previews.clone(),
-                Arc::clone(&self.language),
-                Arc::clone(&self.ipc_inbox),
-            ) {
-                Ok(session) => {
-                    self.music_overlay = Some(session);
-                }
-                Err(err) => {
-                    if self.settings.music_visible {
-                        tracing::warn!("music overlay unavailable: {err}");
-                        self.music_status = Some(UiMusicStatus {
-                            kind: "error".into(),
-                            message: err,
-                        });
-                    }
-                }
-            }
-        }
-        if let Some(overlay) = self.music_overlay.as_mut() {
-            overlay.set_minimized(self.settings.music_minimized);
-            overlay.set_visible(self.settings.music_visible);
-        }
-        self.push_music_state();
-    }
-
-    fn finish_music_import(&mut self, result: Result<MusicTrack, String>) {
-        self.music_importing = false;
-        match result {
-            Ok(track) => {
-                if let Some(existing) = self
-                    .settings
-                    .music_tracks
-                    .iter_mut()
-                    .find(|t| t.id == track.id)
-                {
-                    *existing = track.clone();
-                } else {
-                    self.settings.music_tracks.push(track.clone());
-                }
-                self.refresh_music_registry();
-                if self.settings.music_current_id.is_none() {
-                    self.settings.music_current_id = Some(track.id.clone());
-                    self.music_playing = true;
-                    self.music_position = 0.0;
-                    self.music_duration = track.duration_secs;
-                    self.ensure_music_overlay();
-                }
-                self.music_status = Some(UiMusicStatus {
-                    kind: "ok".into(),
-                    message: self.tr_ui_fmt(
-                        "music.imported",
-                        "Added {title}",
-                        &[("title", track.title.as_str())],
-                    ),
-                });
-                self.save_settings();
-                self.push_music_state();
-            }
-            Err(err) => {
-                self.music_status = Some(UiMusicStatus {
-                    kind: "error".into(),
-                    message: err,
-                });
-                self.push_music_state();
-            }
-        }
-    }
-
-    fn select_music_track(&mut self, id: String) {
-        let Some(track) = self
-            .settings
-            .music_tracks
-            .iter()
-            .find(|t| t.id == id)
-            .cloned()
-        else {
-            return;
-        };
-        self.settings.music_current_id = Some(track.id);
-        self.music_playing = true;
-        self.music_position = 0.0;
-        self.music_duration = track.duration_secs;
-        self.music_status = None;
-        self.ensure_music_overlay();
-        self.save_settings();
-        self.push_music_state();
-    }
-
-    fn step_music_track(&mut self, delta: i32) {
-        let len = self.settings.music_tracks.len();
-        if len == 0 {
-            return;
-        }
-        let current = self
-            .settings
-            .music_current_id
-            .as_ref()
-            .and_then(|id| self.settings.music_tracks.iter().position(|t| &t.id == id));
-        let next = match current {
-            Some(idx) => (idx as i32 + delta).rem_euclid(len as i32) as usize,
-            None => 0,
-        };
-        let track = self.settings.music_tracks[next].clone();
-        self.select_music_track(track.id);
-    }
-
-    fn handle_music_ipc(&mut self, req: UiRequest) -> bool {
-        match req {
-            UiRequest::MusicReady => {
-                self.push_music_state();
-            }
-            UiRequest::AddMusicTrack { url } => {
-                if self.music_importing {
-                    self.music_status = Some(UiMusicStatus {
-                        kind: "info".into(),
-                        message: self.tr_ui("music.importing", "Importing…").to_string(),
-                    });
-                    self.push_music_state();
-                    return true;
-                }
-                match crate::music::resolve_music_url(&url) {
-                    Ok(_) => {
-                        self.music_importing = true;
-                        self.music_status = Some(UiMusicStatus {
-                            kind: "info".into(),
-                            message: self.tr_ui("music.importing", "Importing…").to_string(),
-                        });
-                        self.push_music_state();
-                        let tx = self.music_import_tx.clone();
-                        let existing = self.settings.music_tracks.clone();
-                        std::thread::spawn(move || {
-                            let result = crate::music::import_music_url(&url, &existing);
-                            let _ = tx.send(result);
-                        });
-                    }
-                    Err(err) => {
-                        self.music_status = Some(UiMusicStatus {
-                            kind: "error".into(),
-                            message: err,
-                        });
-                        self.push_music_state();
-                    }
-                }
-            }
-            UiRequest::RemoveMusicTrack { id } => {
-                let removed = self
-                    .settings
-                    .music_tracks
-                    .iter()
-                    .position(|t| t.id == id)
-                    .map(|idx| self.settings.music_tracks.remove(idx));
-                if let Some(track) = removed {
-                    crate::music::remove_track_file(&track);
-                    self.refresh_music_registry();
-                    if self.settings.music_current_id.as_deref() == Some(track.id.as_str()) {
-                        self.settings.music_current_id =
-                            self.settings.music_tracks.first().map(|t| t.id.clone());
-                        self.music_position = 0.0;
-                        self.music_duration = self
-                            .settings
-                            .music_tracks
-                            .first()
-                            .map_or(0.0, |t| t.duration_secs);
-                        self.music_playing = self.settings.music_current_id.is_some();
-                    }
-                    self.save_settings();
-                    self.push_music_state();
-                }
-            }
-            UiRequest::MusicPlayTrack { id } => {
-                self.select_music_track(id);
-            }
-            UiRequest::MusicTogglePlay => {
-                if self.settings.music_current_id.is_none() {
-                    if let Some(first) = self.settings.music_tracks.first().cloned() {
-                        self.select_music_track(first.id);
-                        return true;
-                    }
-                    self.music_status = Some(UiMusicStatus {
-                        kind: "info".into(),
-                        message: self.tr_ui("music.emptyHint", "Add a music URL to start.").to_string(),
-                    });
-                    self.push_music_state();
-                    return true;
-                }
-                self.music_playing = !self.music_playing;
-                self.ensure_music_overlay();
-                self.push_music_state();
-            }
-            UiRequest::MusicNext => {
-                self.step_music_track(1);
-            }
-            UiRequest::MusicPrev => {
-                self.step_music_track(-1);
-            }
-            UiRequest::MusicSetVolume { volume } => {
-                if volume.is_finite() {
-                    self.settings.music_volume = volume.clamp(0.0, 1.0);
-                }
-                self.save_settings();
-                self.push_music_state();
-            }
-            UiRequest::MusicSetLoop { enabled } => {
-                self.settings.music_loop = enabled;
-                self.save_settings();
-                self.push_music_state();
-            }
-            UiRequest::MusicSetVisible { visible } => {
-                self.settings.music_visible = visible;
-                if visible {
-                    self.ensure_music_overlay();
-                } else if let Some(overlay) = self.music_overlay.as_mut() {
-                    overlay.set_visible(false);
-                }
-                self.save_settings();
-                self.push_music_state();
-            }
-            UiRequest::MusicSetMinimized { minimized } => {
-                self.settings.music_minimized = minimized;
-                if let Some(overlay) = self.music_overlay.as_mut() {
-                    overlay.set_minimized(minimized);
-                }
-                self.save_settings();
-                self.push_music_state();
-            }
-            UiRequest::MusicSeek { position } => {
-                let pos = if position.is_finite() {
-                    position.max(0.0)
-                } else {
-                    0.0
-                };
-                self.music_position = pos;
-                self.music_seek_seq = self.music_seek_seq.wrapping_add(1);
-                self.music_seek_position = pos;
-                self.push_music_state();
-            }
-            UiRequest::MusicRuntime {
-                current_id,
-                playing,
-                position,
-                duration,
-            } => {
-                if let Some(id) = current_id
-                    && self.settings.music_current_id.as_deref() != Some(id.as_str())
-                    && self.settings.music_tracks.iter().any(|t| t.id == id)
-                {
-                    self.settings.music_current_id = Some(id);
-                }
-                if playing != self.music_playing
-                    || (position - self.music_position).abs() >= 0.25
-                    || (duration - self.music_duration).abs() >= 0.25
-                {
-                    self.music_playing = playing;
-                    if position.is_finite() {
-                        self.music_position = position.max(0.0);
-                    }
-                    if duration.is_finite() && duration > 0.0 {
-                        self.music_duration = duration;
-                    }
-                    self.push_music_state();
-                }
-            }
-            _ => return false,
-        }
-        true
-    }
-
     fn handle_ipc(&mut self, req: UiRequest) {
-        if self.handle_music_ipc(req.clone()) {
-            return;
-        }
         match req {
             UiRequest::Bootstrap => {
                 let toast = self.startup_toast.take();
@@ -4066,19 +3682,6 @@ impl UiApp {
                     }));
                 }
             }
-            UiRequest::MusicReady
-            | UiRequest::AddMusicTrack { .. }
-            | UiRequest::RemoveMusicTrack { .. }
-            | UiRequest::MusicPlayTrack { .. }
-            | UiRequest::MusicTogglePlay
-            | UiRequest::MusicNext
-            | UiRequest::MusicPrev
-            | UiRequest::MusicSetVolume { .. }
-            | UiRequest::MusicSetLoop { .. }
-            | UiRequest::MusicSetVisible { .. }
-            | UiRequest::MusicSetMinimized { .. }
-            | UiRequest::MusicSeek { .. }
-            | UiRequest::MusicRuntime { .. } => {}
         }
     }
 

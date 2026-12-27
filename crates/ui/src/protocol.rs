@@ -87,56 +87,144 @@ pub const UI_ENTRY_URL: &str = "https://frameui.localhost/index.html";
 #[cfg(target_os = "linux")]
 pub const UI_ENTRY_URL: &str = "frameui://localhost/index.html";
 
-const INDEX_HTML: &str = include_str!("../assets/index.html");
-const PICKER_JS: &str = include_str!("../assets/picker.js");
-const PICKER_CSS: &str = include_str!("../assets/picker.css");
-const STYLES_CSS: &str = include_str!("../assets/styles.css");
-const APP_JS: &str = include_str!("../assets/app.js");
-const PREVIEWS_JS: &str = include_str!("../assets/previews.js");
-const YOUTUBE_JS: &str = include_str!("../assets/youtube.js");
-const MUSIC_JS: &str = include_str!("../assets/music.js");
-const MUSIC_CSS: &str = include_str!("../assets/music.css");
-const MUSIC_PLAYER_HTML: &str = include_str!("../assets/music-player.html");
-const MUSIC_PLAYER_JS: &str = include_str!("../assets/music-player.js");
-const MUSIC_PLAYER_CSS: &str = include_str!("../assets/music-player.css");
+const INDEX_HTML: &str = include_str!("../frontend/index.html");
+const APP_JS: &str = include_str!("../frontend/js/app.js");
+
+/// Embedded static frontend files served from the custom-protocol origin.
+///
+/// Each entry is `(protocol path, Content-Type, body)`. Keeping the URL layout in one
+/// table keeps `index.html`, the split stylesheets, and the JS entry points in sync with
+/// the `include_str!` paths in `crates/ui/frontend`.
+const UI_TEXT_ASSETS: &[(&str, &str, &str)] = &[
+    ("index.html", "text/html; charset=utf-8", INDEX_HTML),
+    ("js/app.js", "application/javascript; charset=utf-8", APP_JS),
+    (
+        "js/previews.js",
+        "application/javascript; charset=utf-8",
+        include_str!("../frontend/js/previews.js"),
+    ),
+    (
+        "js/picker.js",
+        "application/javascript; charset=utf-8",
+        include_str!("../frontend/js/picker.js"),
+    ),
+    (
+        "js/youtube.js",
+        "application/javascript; charset=utf-8",
+        include_str!("../frontend/js/youtube.js"),
+    ),
+    (
+        "css/tokens.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/tokens.css"),
+    ),
+    (
+        "css/base.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/base.css"),
+    ),
+    (
+        "css/library.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/library.css"),
+    ),
+    (
+        "css/inspector.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/inspector.css"),
+    ),
+    (
+        "css/displays-settings.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/displays-settings.css"),
+    ),
+    (
+        "css/status-network.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/status-network.css"),
+    ),
+    (
+        "css/download-progress.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/download-progress.css"),
+    ),
+    (
+        "css/dialogs.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/dialogs.css"),
+    ),
+    (
+        "css/youtube-linux.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/youtube-linux.css"),
+    ),
+    (
+        "css/macos-chrome.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/macos-chrome.css"),
+    ),
+    (
+        "css/macos-controls.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/macos-controls.css"),
+    ),
+    (
+        "css/macos-surfaces.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/macos-surfaces.css"),
+    ),
+    (
+        "css/picker.css",
+        "text/css; charset=utf-8",
+        include_str!("../frontend/css/picker.css"),
+    ),
+];
 
 const ICON_ASSETS: &[(&str, &str)] = &[
-    ("icons/play.svg", include_str!("../assets/icons/play.svg")),
-    ("icons/pause.svg", include_str!("../assets/icons/pause.svg")),
-    ("icons/remove.svg", include_str!("../assets/icons/remove.svg")),
-    ("icons/music-empty.svg", include_str!("../assets/icons/music-empty.svg")),
-    ("icons/fav.svg", include_str!("../assets/icons/fav.svg")),
-    ("icons/fav-fill.svg", include_str!("../assets/icons/fav-fill.svg")),
-    ("icons/type-scene.svg", include_str!("../assets/icons/type-scene.svg")),
-    ("icons/type-web.svg", include_str!("../assets/icons/type-web.svg")),
-    ("icons/type-live2d.svg", include_str!("../assets/icons/type-live2d.svg")),
-    ("icons/chevron-down.svg", include_str!("../assets/icons/chevron-down.svg")),
-    ("icons/close.svg", include_str!("../assets/icons/close.svg")),
-    ("icons/prev.svg", include_str!("../assets/icons/prev.svg")),
-    ("icons/next.svg", include_str!("../assets/icons/next.svg")),
-    ("icons/volume.svg", include_str!("../assets/icons/volume.svg")),
-    ("icons/repeat.svg", include_str!("../assets/icons/repeat.svg")),
-    ("icons/playlist.svg", include_str!("../assets/icons/playlist.svg")),
-    ("icons/restore.svg", include_str!("../assets/icons/restore.svg")),
-    ("icons/select-caret.svg", include_str!("../assets/icons/select-caret.svg")),
-    ("icons/check.svg", include_str!("../assets/icons/check.svg")),
-    ("icons/select-caret-muted.svg", include_str!("../assets/icons/select-caret-muted.svg")),
+    ("icons/play.svg", include_str!("../frontend/icons/play.svg")),
+    ("icons/pause.svg", include_str!("../frontend/icons/pause.svg")),
+    ("icons/fav.svg", include_str!("../frontend/icons/fav.svg")),
+    (
+        "icons/fav-fill.svg",
+        include_str!("../frontend/icons/fav-fill.svg"),
+    ),
+    (
+        "icons/type-scene.svg",
+        include_str!("../frontend/icons/type-scene.svg"),
+    ),
+    (
+        "icons/type-web.svg",
+        include_str!("../frontend/icons/type-web.svg"),
+    ),
+    (
+        "icons/type-live2d.svg",
+        include_str!("../frontend/icons/type-live2d.svg"),
+    ),
+    (
+        "icons/select-caret.svg",
+        include_str!("../frontend/icons/select-caret.svg"),
+    ),
+    ("icons/check.svg", include_str!("../frontend/icons/check.svg")),
+    (
+        "icons/select-caret-muted.svg",
+        include_str!("../frontend/icons/select-caret-muted.svg"),
+    ),
 ];
 
 /// Embedded Simplified Chinese translation catalog (served only when `zh-CN` is selected).
-pub const ZH_CN_JSON: &str = include_str!("../assets/i18n/zh-CN.json");
+pub const ZH_CN_JSON: &str = include_str!("../frontend/i18n/zh-CN.json");
 
 /// Embedded Turkish translation catalog (served only when `tr` is selected).
-pub const TR_JSON: &str = include_str!("../assets/i18n/tr.json");
+pub const TR_JSON: &str = include_str!("../frontend/i18n/tr.json");
 
 /// Embedded Spanish translation catalog (served only when `es` is selected).
-pub const ES_JSON: &str = include_str!("../assets/i18n/es.json");
+pub const ES_JSON: &str = include_str!("../frontend/i18n/es.json");
 
 /// Embedded Arabic translation catalog (served only when `ar` is selected).
-pub const AR_JSON: &str = include_str!("../assets/i18n/ar.json");
+pub const AR_JSON: &str = include_str!("../frontend/i18n/ar.json");
 
 /// Embedded Russian translation catalog (served only when `ru` is selected).
-pub const RU_JSON: &str = include_str!("../assets/i18n/ru.json");
+pub const RU_JSON: &str = include_str!("../frontend/i18n/ru.json");
 
 /// Embedded `daiblos` application logo PNG (used in the UI header and taskbar).
 pub const APP_LOGO_PNG: &[u8] = include_bytes!("../assets/logo.png");
@@ -151,8 +239,6 @@ pub const TRAY_LOGO_PNG: &[u8] = include_bytes!("../assets/tray.png");
 #[derive(Debug, Clone, Default)]
 pub struct PreviewRegistry {
     map: Arc<RwLock<HashMap<String, PathBuf>>>,
-    /// Allow-list of imported music track audio files, served under `music/<id>`.
-    music: Arc<RwLock<HashMap<String, PathBuf>>>,
     /// Files of the open Browse Folder picker, served under `browse/`.
     #[cfg(any(windows, target_os = "linux"))]
     pub browse: crate::browse::BrowseRegistry,
@@ -171,19 +257,6 @@ impl PreviewRegistry {
     pub fn get(&self, key: &str) -> Option<PathBuf> {
         self.map.read().ok()?.get(key).cloned()
     }
-
-    /// Replaces the allow-list of music track audio paths (`track_id -> audio_path`).
-    pub fn replace_music(&self, entries: HashMap<String, PathBuf>) {
-        if let Ok(mut guard) = self.music.write() {
-            *guard = entries;
-        }
-    }
-
-    /// Resolves a registered music track audio path by track ID.
-    #[must_use]
-    pub fn music_path(&self, id: &str) -> Option<PathBuf> {
-        self.music.read().ok()?.get(id).cloned()
-    }
 }
 
 /// Handles a WebView2 custom-protocol request for `https://frameui.localhost/...`.
@@ -195,51 +268,15 @@ pub fn serve_ui_request(
     let raw_path = request.uri().path();
     let trimmed = raw_path.trim_start_matches('/');
 
+    if let Some(&(_, content_type, body)) = UI_TEXT_ASSETS
+        .iter()
+        .find(|(path, _, _)| *path == trimmed)
+    {
+        return text_response(StatusCode::OK, content_type, body);
+    }
+
     match trimmed {
-        "" | "index.html" => text_response(StatusCode::OK, "text/html; charset=utf-8", INDEX_HTML),
-        "styles.css" => text_response(StatusCode::OK, "text/css; charset=utf-8", STYLES_CSS),
-        "app.js" => text_response(
-            StatusCode::OK,
-            "application/javascript; charset=utf-8",
-            APP_JS,
-        ),
-        "previews.js" => text_response(
-            StatusCode::OK,
-            "application/javascript; charset=utf-8",
-            PREVIEWS_JS,
-        ),
-        "picker.js" => text_response(
-            StatusCode::OK,
-            "application/javascript; charset=utf-8",
-            PICKER_JS,
-        ),
-        "picker.css" => text_response(StatusCode::OK, "text/css; charset=utf-8", PICKER_CSS),
-        "youtube.js" => text_response(
-            StatusCode::OK,
-            "application/javascript; charset=utf-8",
-            YOUTUBE_JS,
-        ),
-        "music.js" => text_response(
-            StatusCode::OK,
-            "application/javascript; charset=utf-8",
-            MUSIC_JS,
-        ),
-        "music.css" => text_response(StatusCode::OK, "text/css; charset=utf-8", MUSIC_CSS),
-        "music-player.html" => text_response(
-            StatusCode::OK,
-            "text/html; charset=utf-8",
-            MUSIC_PLAYER_HTML,
-        ),
-        "music-player.js" => text_response(
-            StatusCode::OK,
-            "application/javascript; charset=utf-8",
-            MUSIC_PLAYER_JS,
-        ),
-        "music-player.css" => text_response(
-            StatusCode::OK,
-            "text/css; charset=utf-8",
-            MUSIC_PLAYER_CSS,
-        ),
+        "" => text_response(StatusCode::OK, "text/html; charset=utf-8", INDEX_HTML),
         "i18n/zh-CN.json" if language == "zh-CN" => text_response(
             StatusCode::OK,
             "application/json; charset=utf-8",
@@ -282,8 +319,6 @@ pub fn serve_ui_request(
             }
             if let Some(encoded_key) = other.strip_prefix("preview/") {
                 serve_preview(previews, encoded_key, request.uri().query())
-            } else if let Some(encoded_id) = other.strip_prefix("music/") {
-                serve_music_file(previews, encoded_id, request)
             } else {
                 not_found("Resource not found")
             }
@@ -1050,85 +1085,6 @@ fn serve_preview(
         .unwrap_or_else(|_| Response::new(Cow::Borrowed(b"".as_slice())))
 }
 
-/// Serves a registered music track audio file with HTTP Range support for seeking.
-fn serve_music_file(
-    previews: &PreviewRegistry,
-    encoded_id: &str,
-    request: &Request<Vec<u8>>,
-) -> Response<Cow<'static, [u8]>> {
-    let id = percent_decode(encoded_id);
-    if id.is_empty() || id.contains('/') || id.contains('\\') || id.contains("..") {
-        return Response::builder()
-            .status(StatusCode::BAD_REQUEST)
-            .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
-            .body(Cow::Borrowed(b"Invalid music id".as_slice()))
-            .unwrap_or_else(|_| Response::new(Cow::Borrowed(b"".as_slice())));
-    }
-    let Some(path) = previews.music_path(&id) else {
-        return not_found("Music track not registered");
-    };
-    let Ok(bytes) = fs::read(&path) else {
-        return not_found("Music file missing");
-    };
-    let total = bytes.len();
-    let mime = crate::music::mime_for_audio(&path);
-    let range_header = request
-        .headers()
-        .get(header::RANGE)
-        .and_then(|v| v.to_str().ok());
-    if let Some(range) = range_header.and_then(|h| parse_byte_range(h, total)) {
-        let (start, end) = range;
-        let slice = bytes[start..=end].to_vec();
-        return Response::builder()
-            .status(StatusCode::PARTIAL_CONTENT)
-            .header(header::CONTENT_TYPE, mime)
-            .header(header::ACCEPT_RANGES, "bytes")
-            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))
-            .header(header::CONTENT_LENGTH, slice.len().to_string())
-            .header(header::CACHE_CONTROL, "no-store")
-            .body(Cow::Owned(slice))
-            .unwrap_or_else(|_| Response::new(Cow::Borrowed(b"".as_slice())));
-    }
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, mime)
-        .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CONTENT_LENGTH, total.to_string())
-        .header(header::CACHE_CONTROL, "no-store")
-        .body(Cow::Owned(bytes))
-        .unwrap_or_else(|_| Response::new(Cow::Borrowed(b"".as_slice())))
-}
-
-fn parse_byte_range(header_value: &str, total: usize) -> Option<(usize, usize)> {
-    if total == 0 {
-        return None;
-    }
-    let spec = header_value.trim().strip_prefix("bytes=")?;
-    let first = spec.split(',').next()?.trim();
-    let (start_s, end_s) = first.split_once('-')?;
-    if start_s.is_empty() {
-        let suffix: usize = end_s.trim().parse().ok()?;
-        if suffix == 0 {
-            return None;
-        }
-        let start = total.saturating_sub(suffix);
-        return Some((start, total - 1));
-    }
-    let start: usize = start_s.trim().parse().ok()?;
-    if start >= total {
-        return None;
-    }
-    let end = if end_s.trim().is_empty() {
-        total - 1
-    } else {
-        end_s.trim().parse::<usize>().ok()?.min(total - 1)
-    };
-    if end < start {
-        return None;
-    }
-    Some((start, end))
-}
-
 fn text_response(
     status: StatusCode,
     content_type: &'static str,
@@ -1408,7 +1364,7 @@ mod tests {
                 let registry = registry.clone();
                 scope.spawn(move || {
                     let request = Request::builder()
-                        .uri(format!("{UI_ORIGIN}/app.js"))
+                        .uri(format!("{UI_ORIGIN}/js/app.js"))
                         .body(Vec::new())
                         .unwrap();
                     let response = serve_ui_request(&registry, "en", &request);
@@ -1425,8 +1381,10 @@ mod tests {
         let registry = PreviewRegistry::default();
         for (path, status) in [
             ("index.html", StatusCode::OK),
-            ("app.js", StatusCode::OK),
-            ("previews.js", StatusCode::OK),
+            ("js/app.js", StatusCode::OK),
+            ("js/previews.js", StatusCode::OK),
+            ("css/tokens.css", StatusCode::OK),
+            ("css/picker.css", StatusCode::OK),
             ("preview/..%2F..%2Fetc%2Fpasswd", StatusCode::BAD_REQUEST),
             ("preview/unknown?mode=thumb", StatusCode::NOT_FOUND),
             ("../Cargo.toml", StatusCode::NOT_FOUND),
@@ -1467,6 +1425,39 @@ mod tests {
             .unwrap();
         let resp2 = serve_ui_request(&registry, "en", &missing_req);
         assert_eq!(resp2.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn serves_every_embedded_frontend_asset() {
+        let registry = PreviewRegistry::default();
+        for &(path, content_type, body) in UI_TEXT_ASSETS {
+            let request = Request::builder()
+                .uri(format!("{UI_ORIGIN}/{path}"))
+                .body(Vec::new())
+                .unwrap();
+            let response = serve_ui_request(&registry, "en", &request);
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            assert_eq!(
+                response.headers().get(header::CONTENT_TYPE).unwrap(),
+                content_type,
+                "{path}"
+            );
+            assert_eq!(response.body().as_ref(), body.as_bytes(), "{path}");
+        }
+        for line in INDEX_HTML.lines() {
+            let reference = line
+                .split("href=\"")
+                .nth(1)
+                .or_else(|| line.split("src=\"").nth(1));
+            let Some(reference) = reference else { continue };
+            let Some((path, _)) = reference.split_once('"') else { continue };
+            if path.starts_with("css/") || path.starts_with("js/") {
+                assert!(
+                    UI_TEXT_ASSETS.iter().any(|(asset, _, _)| *asset == path),
+                    "index.html references unserved asset {path}"
+                );
+            }
+        }
     }
 
     #[test]

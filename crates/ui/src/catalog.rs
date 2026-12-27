@@ -128,12 +128,12 @@ fn svg_to_data_uri(svg: &str) -> String {
     encoded
 }
 
-const CATALOG_PREVIEW_AURORA_BOREALIS: &str = include_str!("../assets/catalog/previews/aurora-borealis.svg");
-const CATALOG_PREVIEW_SYNTHWAVE_HORIZON: &str = include_str!("../assets/catalog/previews/synthwave-horizon.svg");
-const CATALOG_PREVIEW_BOKEH_DRIFT: &str = include_str!("../assets/catalog/previews/bokeh-drift.svg");
-const CATALOG_PREVIEW_AUDIO_ECLIPSE: &str = include_str!("../assets/catalog/previews/audio-eclipse.svg");
-const CATALOG_PREVIEW_ORBITAL_CONSTELLATION: &str = include_str!("../assets/catalog/previews/orbital-constellation.svg");
-const CATALOG_PREVIEW_MINIMAL_HORIZON_CLOCK: &str = include_str!("../assets/catalog/previews/minimal-horizon-clock.svg");
+const CATALOG_PREVIEW_AURORA_BOREALIS: &str = include_str!("../frontend/catalog/previews/aurora-borealis.svg");
+const CATALOG_PREVIEW_SYNTHWAVE_HORIZON: &str = include_str!("../frontend/catalog/previews/synthwave-horizon.svg");
+const CATALOG_PREVIEW_BOKEH_DRIFT: &str = include_str!("../frontend/catalog/previews/bokeh-drift.svg");
+const CATALOG_PREVIEW_AUDIO_ECLIPSE: &str = include_str!("../frontend/catalog/previews/audio-eclipse.svg");
+const CATALOG_PREVIEW_ORBITAL_CONSTELLATION: &str = include_str!("../frontend/catalog/previews/orbital-constellation.svg");
+const CATALOG_PREVIEW_MINIMAL_HORIZON_CLOCK: &str = include_str!("../frontend/catalog/previews/minimal-horizon-clock.svg");
 
 struct BuiltinSpec {
     id: &'static str,
