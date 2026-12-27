@@ -302,9 +302,8 @@ pub fn scan_wallpaper_library(
 
     // Automatically scan daiblos's built-in Free Catalog (`catalog`) and external downloads (`downloads`) roots.
     #[cfg(not(target_os = "linux"))]
-    let app_root = crate::portable::app_data_dir().or_else(|| {
-        std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("daiblos"))
-    });
+    let app_root = crate::portable::app_data_dir()
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("daiblos")));
     #[cfg(target_os = "linux")]
     let app_root = crate::linux_paths::data_home().map(|p| p.join("daiblos"));
     if let Some(app_root) = app_root {

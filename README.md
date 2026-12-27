@@ -90,6 +90,16 @@ Daiblos is not affiliated with or endorsed by the original project or its author
 
 The manager window uses Microsoft Edge WebView2, which ships with Windows 11 and current Windows 10.
 
+#### Third-party components and download sources
+
+Release packages bundle `bin/libmpv-2.dll` (LGPL-2.1-or-later) so video wallpapers work out of the box. The pinned LGPL-only Windows build comes from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild):
+
+`https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z`
+
+Archive SHA-256: `af91fbd64da407caa519c5df7ac045e7306bba08fe71e839b154d835d08012c3`; `libmpv-2.dll` SHA-256: `cf0c240d16cb0c0761c700e9f1ba0a93f0722b77e2241b6521c1cd625665d069`. Upstream sources are [mpv](https://github.com/mpv-player/mpv) and [FFmpeg](https://ffmpeg.org/); the full license and replacement notice is in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt).
+
+The optional online-media features use external [yt-dlp](https://github.com/yt-dlp/yt-dlp) (required for YouTube/Bilibili) and [FFmpeg](https://ffmpeg.org/) (optional for high-quality downloads); neither is bundled. Release packages contain only `daiblos.exe`, `bin/daiblos-tools.exe`, `bin/libmpv-2.dll`, `LICENSE` and `THIRD_PARTY_NOTICES.txt` — no `settings.json`, `config-path`, logs, caches or machine-specific files.
+
 Builds are not code signed yet. SmartScreen may ask before the first launch, and antivirus tools may occasionally flag a new release. Every release asset is built by GitHub Actions from this repository; verify a download with the [GitHub CLI](https://cli.github.com/):
 
 ```powershell
@@ -205,7 +215,7 @@ Requirements: Windows 10 or 11, stable Rust (edition 2024) and the MSVC build to
 
 `scripts/build.ps1` builds `daiblos-ui` and `daiblos-tools`, renames `daiblos-ui.exe` to `daiblos.exe`, prepares the required `libmpv-2.dll`, and copies `daiblos.exe`, `daiblos-tools.exe` and `libmpv-2.dll` into `./bin`. The full build log is written to `build.log` in the repository root.
 
-> The repository does not include third-party programs, libraries or binary resources such as `libmpv-2.dll`. `scripts/build.ps1` downloads a pinned LGPL-2.1 build from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild), verifies its SHA-256 hash, and caches it in `third_party/mpv/` (not committed). On Linux, install `libmpv2` through your package manager.
+> The repository does not include third-party programs, libraries or binary resources such as `libmpv-2.dll`. `scripts/build.ps1` downloads a pinned LGPL-2.1 build from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) at `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z`, verifies its SHA-256 hash, and caches it in `third_party/mpv/` (not committed). On Linux, install `libmpv2` through your package manager.
 
 ### Linux
 

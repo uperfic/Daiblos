@@ -57,7 +57,10 @@ pub fn portable_root_for_exe_path(
         }
     }
 
-    let exe_norm = root.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let exe_norm = root
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase();
     let exe_trimmed = exe_norm.trim_end_matches('\\');
 
     let mut install_roots: Vec<PathBuf> = Vec::new();
@@ -71,7 +74,10 @@ pub fn portable_root_for_exe_path(
     }
 
     let is_installed = install_roots.iter().any(|root| {
-        let root_norm = root.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+        let root_norm = root
+            .to_string_lossy()
+            .replace('/', "\\")
+            .to_ascii_lowercase();
         let root_trimmed = root_norm.trim_end_matches('\\');
         exe_trimmed == root_trimmed || exe_trimmed.starts_with(&format!("{root_trimmed}\\"))
     });
@@ -112,10 +118,8 @@ mod tests {
 
     #[test]
     fn portable_root_tools_in_bin_uses_app_root() {
-        let base = std::env::temp_dir().join(format!(
-            "daiblos-portable-test-{}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("daiblos-portable-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("bin")).expect("create test bin dir");
         std::fs::write(base.join("daiblos.exe"), []).expect("create fake ui exe");
@@ -131,10 +135,8 @@ mod tests {
 
     #[test]
     fn portable_root_keeps_dev_bin_layout() {
-        let base = std::env::temp_dir().join(format!(
-            "daiblos-portable-dev-{}",
-            std::process::id()
-        ));
+        let base =
+            std::env::temp_dir().join(format!("daiblos-portable-dev-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("bin")).expect("create test bin dir");
         let exe = base.join("bin").join("daiblos-tools.exe");

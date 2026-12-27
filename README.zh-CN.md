@@ -90,6 +90,16 @@ Daiblos 与原项目及其作者不存在隶属关系，也未获得其背书。
 
 管理器窗口使用 Microsoft Edge WebView2，Windows 11 和当前版本的 Windows 10 已自带该组件。
 
+#### 第三方组件与下载地址
+
+发布包内置 `bin/libmpv-2.dll`（LGPL-2.1-or-later），视频壁纸可直接使用。固定版本的无 GPL 组件构建来自 [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild)：
+
+`https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z`
+
+压缩包 SHA-256：`af91fbd64da407caa519c5df7ac045e7306bba08fe71e839b154d835d08012c3`；`libmpv-2.dll` SHA-256：`cf0c240d16cb0c0761c700e9f1ba0a93f0722b77e2241b6521c1cd625665d069`。上游源码为 [mpv](https://github.com/mpv-player/mpv) 与 [FFmpeg](https://ffmpeg.org/)；完整许可与替换说明见 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)。
+
+可选的在线媒体功能使用外部 [yt-dlp](https://github.com/yt-dlp/yt-dlp)（YouTube/Bilibili 必需）和 [FFmpeg](https://ffmpeg.org/)（高质量下载可选），两者均不随包分发。发布包只包含 `daiblos.exe`、`bin/daiblos-tools.exe`、`bin/libmpv-2.dll`、`LICENSE` 与 `THIRD_PARTY_NOTICES.txt`，不包含 `settings.json`、`config-path`、日志、缓存或本机特定文件。
+
 目前构建尚未进行代码签名，SmartScreen 可能会在首次启动前询问，杀毒软件也可能偶尔误报新版本。每个发布文件都由 GitHub Actions 从本仓库构建，你可以使用 [GitHub CLI](https://cli.github.com/) 验证下载文件：
 
 ```powershell
@@ -205,7 +215,7 @@ cargo build --release -p daiblos-ui -p daiblos-tools
 
 `scripts/build.ps1` 会构建 `daiblos-ui` 与 `daiblos-tools`，将 `daiblos-ui.exe` 重命名为 `daiblos.exe`，准备运行所需的 `libmpv-2.dll`，并将 `daiblos.exe`、`daiblos-tools.exe` 和 `libmpv-2.dll` 复制到 `./bin` 目录。完整构建日志会写入仓库根目录的 `build.log`。
 
-> 仓库不包含第三方程序、库或二进制资源（例如 `libmpv-2.dll`）。`scripts/build.ps1` 会在构建时从 [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) 下载固定版本的 LGPL-2.1 构建并校验 SHA-256，缓存到本地 `third_party/mpv/`（不提交）；Linux 请通过发行版包管理器安装 `libmpv2`。
+> 仓库不包含第三方程序、库或二进制资源（例如 `libmpv-2.dll`）。`scripts/build.ps1` 会在构建时从 [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) 的 `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z` 下载固定版本的 LGPL-2.1 构建并校验 SHA-256，缓存到本地 `third_party/mpv/`（不提交）；Linux 请通过发行版包管理器安装 `libmpv2`。
 
 ### Linux
 

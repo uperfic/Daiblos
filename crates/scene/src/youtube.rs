@@ -347,13 +347,21 @@ pub fn is_valid_video_id(id: &str) -> bool {
 /// Computes an NTFS case-collision-safe folder slug for a validated YouTube ID.
 #[must_use]
 pub fn build_youtube_folder_slug(video_id: &str) -> String {
-    format!("yt-{}-{}", video_id.to_ascii_lowercase(), fnv1a_hex8(video_id))
+    format!(
+        "yt-{}-{}",
+        video_id.to_ascii_lowercase(),
+        fnv1a_hex8(video_id)
+    )
 }
 
 /// Computes an NTFS case-collision-safe folder slug for a validated Bilibili ID.
 #[must_use]
 pub fn build_bilibili_folder_slug(video_id: &str) -> String {
-    format!("bl-{}-{}", video_id.to_ascii_lowercase(), fnv1a_hex8(video_id))
+    format!(
+        "bl-{}-{}",
+        video_id.to_ascii_lowercase(),
+        fnv1a_hex8(video_id)
+    )
 }
 
 fn fnv1a_hex8(value: &str) -> String {
@@ -670,7 +678,10 @@ mod tests {
         .expect("bv url");
         assert_eq!(bv.source, MediaSource::Bilibili);
         assert_eq!(bv.video_id, "BV1GJ411x7h7");
-        assert_eq!(bv.canonical_url, "https://www.bilibili.com/video/BV1GJ411x7h7");
+        assert_eq!(
+            bv.canonical_url,
+            "https://www.bilibili.com/video/BV1GJ411x7h7"
+        );
         assert!(bv.folder_slug.starts_with("bl-bv1gj411x7h7-"));
 
         let av = parse_and_validate_youtube_url("https://m.bilibili.com/video/av170001")
@@ -688,8 +699,8 @@ mod tests {
             "https://www.bilibili.com/bangumi/play/ep123456"
         );
 
-        let short = parse_and_validate_youtube_url("https://b23.tv/BV1GJ411x7h7")
-            .expect("b23 short url");
+        let short =
+            parse_and_validate_youtube_url("https://b23.tv/BV1GJ411x7h7").expect("b23 short url");
         assert_eq!(short.video_id, "BV1GJ411x7h7");
         assert_eq!(short.canonical_url, "https://b23.tv/BV1GJ411x7h7");
 

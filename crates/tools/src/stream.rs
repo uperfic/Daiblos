@@ -987,13 +987,11 @@ fn resolve_stream_url(
         kind: ResolveErrorKind::Transient,
         message: format!("Invalid yt-dlp stream metadata: {e}"),
     })?;
-    let mut resolved =
-        parse_resolved_stream_json(&root, manifest.include_audio, manifest.is_live).map_err(
-            |msg| ResolveError {
-                kind: ResolveErrorKind::Transient,
-                message: msg,
-            },
-        )?;
+    let mut resolved = parse_resolved_stream_json(&root, manifest.include_audio, manifest.is_live)
+        .map_err(|msg| ResolveError {
+            kind: ResolveErrorKind::Transient,
+            message: msg,
+        })?;
     if manifest.provider.eq_ignore_ascii_case("bilibili") {
         resolved.referrer = Some("https://www.bilibili.com/".to_string());
     }
@@ -1118,7 +1116,9 @@ fn classify_ytdlp_error(stderr: &str) -> ResolveError {
 
     let msg = if low.contains("private video") {
         "This video is private and cannot be streamed.".to_string()
-    } else if low.contains("video unavailable") || low.contains("removed") || low.contains("not found")
+    } else if low.contains("video unavailable")
+        || low.contains("removed")
+        || low.contains("not found")
     {
         "This video is unavailable or has been removed.".to_string()
     } else if low.contains("premium") || low.contains("vip") || low.contains("大会员") {

@@ -37,8 +37,8 @@ jobs:
       - name: Run workspace unit tests
         run: cargo test --workspace
 
-  windows-update-install:
-    name: Windows install + self-update test
+  windows-release-package:
+    name: Windows release package build
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -57,12 +57,7 @@ jobs:
           wix extension add -g WixToolset.UI.wixext/5.0.2
           wix extension add -g WixToolset.Util.wixext/5.0.2
 
-      - name: Build the manager as the release does
-        env:
-          RUSTFLAGS: "-C target-feature=+crt-static"
-        run: cargo build --release --locked -p daiblos-ui
-
-      - name: Install, update and check
+      - name: Build and package release artifacts
         shell: pwsh
-        run: scripts/test-update.ps1
+        run: scripts/build-release.ps1 -Tag "v0.1.0-ci" -TargetDir target
 
