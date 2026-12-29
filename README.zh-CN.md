@@ -53,9 +53,9 @@ Daiblos 是用 Rust 编写的原生桌面动态壁纸管理器。它让动态壁
 
 ## 起源与独立开发
 
-Daiblos 最初基于 [aliumutidiz/frame-rust](https://github.com/aliumutidiz/frame-rust) 的代码库起步，现已作为独立项目开发：本项目拥有独立的名称、品牌、图标、构建与发布流程、更新渠道和开发路线，不再定期跟踪或合并原仓库的改动。
+Daiblos 最初基于 [aliumutidiz/frame-rust](https://github.com/aliumutidiz/frame-rust) 的代码库起步，在此感谢上游仓库及 frame-rust contributors 的贡献。Daiblos 现已作为独立项目开发：本项目拥有独立的名称、品牌、图标、构建与发布流程、更新渠道和开发路线，不再定期跟踪或合并原仓库的改动。
 
-Daiblos 与原项目及其作者不存在隶属关系，也未获得其背书。原有贡献声明和第三方声明保留在 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) 中，项目继续采用 `GPL-3.0-only` 许可证。
+Daiblos 与原项目及其作者不存在隶属关系，也未获得其背书。原有贡献声明（包括 frame-rust contributors 的贡献）和第三方声明保留在 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) 中，项目继续采用 `GPL-3.0-only` 许可证。
 
 ## 功能
 
@@ -271,6 +271,6 @@ linux/             GNOME Shell 扩展、打包和测试脚本
 
 ## 许可证与免责声明
 
-- 按 [GNU 通用公共许可证 v3.0（`GPL-3.0-only`）](LICENSE) 授权。第三方及先前贡献者声明保留在 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) 中。
+- 按 [GNU 通用公共许可证 v3.0（`GPL-3.0-only`）](LICENSE) 授权。上游 [aliumutidiz/frame-rust](https://github.com/aliumutidiz/frame-rust) 与 frame-rust contributors 的致谢、第三方及先前贡献者声明保留在 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) 中。
 - 文件解析器和着色器转换均依据独立的[格式笔记](docs/formats/)从零编写。不捆绑 Wallpaper Engine 的素材或着色器，也不包含 Live2D Cubism SDK 的二进制文件。
 - `daiblos` 是独立项目，与 Wallpaper Engine、Steam、Valve 或 Live2D Inc. 没有关联，也未获得其认可。

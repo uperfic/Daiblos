@@ -53,9 +53,9 @@ Play what you already have: Daiblos reads your Wallpaper Engine subscriptions fr
 
 ## Origin and independent development
 
-Daiblos started from the codebase of [aliumutidiz/frame-rust](https://github.com/aliumutidiz/frame-rust). It is now developed independently as Daiblos: the project maintains its own name, branding, icons, build and release pipeline, update channel and development roadmap, and does not regularly track or merge changes from the original repository.
+Daiblos started from the codebase of [aliumutidiz/frame-rust](https://github.com/aliumutidiz/frame-rust). We thank the upstream repository and the frame-rust contributors for their work. Daiblos is now developed independently: the project maintains its own name, branding, icons, build and release pipeline, update channel and development roadmap, and does not regularly track or merge changes from the original repository.
 
-Daiblos is not affiliated with or endorsed by the original project or its author. Prior contributions and third-party notices are preserved in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt), and the project remains licensed under `GPL-3.0-only`.
+Daiblos is not affiliated with or endorsed by the original project or its author. Prior contributions, including those from frame-rust contributors, and third-party notices are preserved in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt), and the project remains licensed under `GPL-3.0-only`.
 
 ## Features
 
@@ -271,6 +271,6 @@ linux/             GNOME Shell extension, packaging and test scripts
 
 ## License and disclaimer
 
-- Licensed under the [GNU General Public License v3.0 (`GPL-3.0-only`)](LICENSE). Third-party and prior-contribution notices are kept in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt).
+- Licensed under the [GNU General Public License v3.0 (`GPL-3.0-only`)](LICENSE). Credit to the upstream [aliumutidiz/frame-rust](https://github.com/aliumutidiz/frame-rust) and frame-rust contributors, along with third-party and prior-contribution notices, is kept in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt).
 - File parsers and shader translation are written from scratch from independent [format notes](docs/formats/). No Wallpaper Engine assets or shaders and no Live2D Cubism SDK binaries are bundled.
 - `daiblos` is an independent project, not affiliated with or endorsed by Wallpaper Engine, Steam, Valve or Live2D Inc.
