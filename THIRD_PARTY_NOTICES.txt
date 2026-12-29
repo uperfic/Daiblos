@@ -5,6 +5,16 @@ daiblos is licensed under the GNU General Public License, Version 3
 (GPL-3.0-only; see LICENSE).
 
 ------------------------------------------------------------------------------
+Upstream Repository and Contributors
+------------------------------------------------------------------------------
+Daiblos is based on the codebase of the upstream repository:
+  https://github.com/aliumutidiz/frame-rust
+
+We gratefully acknowledge the upstream project and the frame-rust
+contributors for their work. This notice preserves that attribution for the
+upstream codebase and its contributors.
+
+------------------------------------------------------------------------------
 0. Prior daiblos Contributions (Pre-GPLv3 Relicensing, through v2.5.0)
 ------------------------------------------------------------------------------
 Portions of daiblos created up through release v2.5.0 were originally
