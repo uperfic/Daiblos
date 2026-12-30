@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version without the leading v (for example 0.1.0-pre.1)"
+        description: "Release version without the leading v (for example 0.1.0)"
         required: true
         type: string
       prerelease:
@@ -16,7 +16,7 @@ on:
         description: "Markdown file with the release features and notes"
         required: true
         type: string
-        default: "docs/releases/v0.1.0-pre.1.md"
+        default: "docs/releases/v0.1.0.md"
   push:
     tags:
       - "v*"
@@ -63,7 +63,7 @@ jobs:
             $notesFile = "${{ inputs.notes_file }}".Trim()
           } else {
             $tag = "${{ github.ref_name }}"
-            $prerelease = if ($tag -eq "v0.1.0") { "true" } else { "false" }
+            $prerelease = if ($tag -match '-') { "true" } else { "false" }
             $notesFile = ""
           }
           if ($notesFile -and -not (Test-Path -LiteralPath $notesFile)) {
