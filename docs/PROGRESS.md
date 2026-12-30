@@ -299,3 +299,10 @@
 
 - Settings switches now use `#2563EB` (`--switch-on`) when enabled, with a matching focus ring instead of the status green.
 - Added native OMP project instructions (`.omp/AGENTS.md`) and sticky hard rules (`.omp/RULES.md`), migrated from the local pi notes.
+
+
+## 2026-12-30 — Restore original Windows wallpaper on exit
+
+- Fixed exit/Stop wallpaper restore failing with `missing backup` and leaving the last rendered still on the desktop: cached backup copies now live beside `static_wallpaper_backup.json` in the config folder instead of the clearable `static-sync` cache.
+- Missing backup copies are repaired from Windows' recorded wallpaper source (`WallpaperSource`, `WallPaper`, `BackgroundHistoryPath*`, filtered to existing non-generated images) both when capturing and when restoring; a desktop already left on an app-generated still can now recover and restore the original wallpaper.
+- Added a unit test for backup source repair/drop behavior.

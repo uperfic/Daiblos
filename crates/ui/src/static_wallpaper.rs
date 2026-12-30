@@ -885,6 +885,166 @@ fn is_generated_still_path(path: &Path) -> bool {
     in_static_sync && name.to_ascii_lowercase().starts_with("still_")
 }
 
+/// Reads a `REG_SZ` string value from the Windows Registry via `RegGetValueW` (read-only,
+/// no open handle to leak).
+fn read_registry_sz(
+    root: windows::Win32::System::Registry::HKEY,
+    subkey: &str,
+    value_name: &str,
+) -> Option<String> {
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::{RRF_RT_REG_SZ, RegGetValueW};
+    use windows::core::PCWSTR;
+
+    let subkey_w: Vec<u16> = subkey.encode_utf16().chain(std::iter::once(0)).collect();
+    let value_w: Vec<u16> = value_name
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut byte_len: u32 = 0;
+
+    // SAFETY: `subkey_w` and `value_w` are NUL-terminated UTF-16 buffers; `pvdata` is `None`
+    // so `RegGetValueW` only queries the required byte length into `byte_len`.
+    let status = unsafe {
+        RegGetValueW(
+            root,
+            PCWSTR(subkey_w.as_ptr()),
+            PCWSTR(value_w.as_ptr()),
+            RRF_RT_REG_SZ,
+            None,
+            None,
+            Some(&mut byte_len),
+        )
+    };
+    if status != ERROR_SUCCESS || byte_len < 2 {
+        return None;
+    }
+
+    let word_len = (byte_len as usize).div_ceil(2);
+    let mut buf: Vec<u16> = vec![0u16; word_len];
+    let mut actual_bytes = (buf.len() * 2) as u32;
+    // SAFETY: `buf` has capacity `actual_bytes` bytes and is valid for writes by `RegGetValueW`.
+    let status2 = unsafe {
+        RegGetValueW(
+            root,
+            PCWSTR(subkey_w.as_ptr()),
+            PCWSTR(value_w.as_ptr()),
+            RRF_RT_REG_SZ,
+            None,
+            Some(buf.as_mut_ptr().cast()),
+            Some(&mut actual_bytes),
+        )
+    };
+    if status2 != ERROR_SUCCESS {
+        return None;
+    }
+    let nul_pos = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    let s = String::from_utf16_lossy(&buf[..nul_pos]).trim().to_string();
+    if s.is_empty() { None } else { Some(s) }
+}
+
+fn same_path_ci(a: &Path, b: &Path) -> bool {
+    a.to_string_lossy()
+        .eq_ignore_ascii_case(&b.to_string_lossy())
+}
+
+fn push_wallpaper_candidate(out: &mut Vec<PathBuf>, raw: &str) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let path = PathBuf::from(trimmed);
+    if !path.is_file() || is_generated_still_path(&path) || is_transient_theme_path(&path) {
+        return;
+    }
+    if out.iter().any(|existing| same_path_ci(existing, &path)) {
+        return;
+    }
+    out.push(path);
+}
+
+/// Returns Windows' own record of the user's wallpaper source, most authoritative first.
+///
+/// Used to recover the original wallpaper when a cached backup copy has gone missing (for
+/// example after the `static-sync` cache was cleared) or when the current desktop wallpaper
+/// is already one of our generated stills, so a poisoned state can still be repaired.
+fn query_original_wallpaper_candidates() -> Vec<PathBuf> {
+    use windows::Win32::System::Registry::HKEY_CURRENT_USER;
+
+    let mut out = Vec::new();
+    if let Some(source) = read_registry_sz(
+        HKEY_CURRENT_USER,
+        r"Software\Microsoft\Internet Explorer\Desktop\General",
+        "WallpaperSource",
+    ) {
+        push_wallpaper_candidate(&mut out, &source);
+    }
+    if let Some(wallpaper) =
+        read_registry_sz(HKEY_CURRENT_USER, r"Control Panel\Desktop", "WallPaper")
+    {
+        push_wallpaper_candidate(&mut out, &wallpaper);
+    }
+    for idx in 0..5 {
+        if let Some(history) = read_registry_sz(
+            HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers",
+            &format!("BackgroundHistoryPath{idx}"),
+        ) {
+            push_wallpaper_candidate(&mut out, &history);
+        }
+    }
+    out
+}
+
+/// Replaces missing backup paths with Windows' recorded original wallpaper source, dropping
+/// entries that cannot be recovered. Returns `true` when the backup changed and needs saving.
+fn repair_desktop_backup_sources(
+    backup: &mut StaticWallpaperBackup,
+    fallback: Option<&Path>,
+) -> bool {
+    let needs_repair = backup.desktop_monitors.values().any(|p| !p.is_file())
+        || backup
+            .desktop_global_path
+            .as_ref()
+            .is_some_and(|p| !p.is_file());
+    if !needs_repair {
+        return false;
+    }
+
+    let mut changed = false;
+    if let Some(fallback) = fallback {
+        for path in backup.desktop_monitors.values_mut() {
+            if !path.is_file() {
+                *path = fallback.to_path_buf();
+                changed = true;
+            }
+        }
+        if backup
+            .desktop_global_path
+            .as_ref()
+            .is_some_and(|p| !p.is_file())
+        {
+            backup.desktop_global_path = Some(fallback.to_path_buf());
+            changed = true;
+        }
+    } else {
+        let before = backup.desktop_monitors.len();
+        backup.desktop_monitors.retain(|_, p| p.is_file());
+        if backup.desktop_monitors.len() != before {
+            changed = true;
+        }
+        if backup
+            .desktop_global_path
+            .as_ref()
+            .is_some_and(|p| !p.is_file())
+        {
+            backup.desktop_global_path = None;
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// Drops app-generated still frames from a loaded backup. Returns `true` when anything changed.
 fn sanitize_desktop_backup_sources(backup: &mut StaticWallpaperBackup) -> bool {
     let before_monitors = backup.desktop_monitors.len();
@@ -930,18 +1090,31 @@ fn ensure_desktop_backup(
     sync_dir: &Path,
 ) -> StaticWallpaperBackup {
     let mut backup = StaticWallpaperBackup::load_or_default(backup_path);
+    let recovered_source = query_original_wallpaper_candidates().into_iter().next();
     if backup.desktop_saved {
-        if sanitize_desktop_backup_sources(&mut backup) {
-            if backup.desktop_monitors.is_empty() && backup.desktop_global_path.is_none() {
-                backup.desktop_saved = false;
-                backup.desktop_position = None;
+        let mut changed = sanitize_desktop_backup_sources(&mut backup);
+        changed |= repair_desktop_backup_sources(&mut backup, recovered_source.as_deref());
+        if backup.desktop_monitors.is_empty() && backup.desktop_global_path.is_none() {
+            if backup.desktop_saved || backup.desktop_position.is_some() {
+                changed = true;
             }
+            backup.desktop_saved = false;
+            backup.desktop_position = None;
+        }
+        if changed {
             let _ = backup.save(backup_path);
         }
         if backup.desktop_saved {
             return backup;
         }
     }
+
+    // Keep backup copies beside `static_wallpaper_backup.json` (the config folder) rather
+    // than in the `static-sync` cache, which can be cleared to reclaim disk space.
+    let copy_dir = backup_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(sync_dir);
 
     backup.desktop_monitors.clear();
     if let Some(dw) = dw {
@@ -969,14 +1142,24 @@ fn ensure_desktop_backup(
                     if !wp_str.trim().is_empty() {
                         let preserved = preserve_backup_copy_if_transient(
                             Path::new(wp_str.trim()),
-                            sync_dir,
+                            copy_dir,
                             &format!("desktop_{idx}"),
                         );
                         if is_generated_still_path(&preserved) {
-                            tracing::debug!(
-                                "skipping app-generated still while capturing wallpaper backup: {}",
-                                preserved.display()
-                            );
+                            if let Some(fallback) = &recovered_source {
+                                tracing::info!(
+                                    "current wallpaper is an app-generated still; using Windows wallpaper source `{}` for backup",
+                                    fallback.display()
+                                );
+                                backup
+                                    .desktop_monitors
+                                    .insert(mon_id, fallback.to_path_buf());
+                            } else {
+                                tracing::debug!(
+                                    "skipping app-generated still while capturing wallpaper backup: {}",
+                                    preserved.display()
+                                );
+                            }
                         } else {
                             backup.desktop_monitors.insert(mon_id, preserved);
                         }
@@ -988,13 +1171,21 @@ fn ensure_desktop_backup(
 
     if let Some(global) = query_spi_desktop_wallpaper() {
         let preserved_global =
-            preserve_backup_copy_if_transient(&global, sync_dir, "desktop_global");
+            preserve_backup_copy_if_transient(&global, copy_dir, "desktop_global");
         if is_generated_still_path(&preserved_global) {
-            tracing::debug!(
-                "skipping app-generated still while capturing global wallpaper backup: {}",
-                preserved_global.display()
-            );
-            backup.desktop_global_path = None;
+            if let Some(fallback) = &recovered_source {
+                tracing::info!(
+                    "current global wallpaper is an app-generated still; using Windows wallpaper source `{}` for backup",
+                    fallback.display()
+                );
+                backup.desktop_global_path = Some(fallback.to_path_buf());
+            } else {
+                tracing::debug!(
+                    "skipping app-generated still while capturing global wallpaper backup: {}",
+                    preserved_global.display()
+                );
+                backup.desktop_global_path = None;
+            }
         } else {
             backup.desktop_global_path = Some(preserved_global);
         }
@@ -1109,15 +1300,24 @@ fn restore_desktop_wallpaper(backup_path: &Path) -> Result<(), String> {
         return Ok(());
     }
 
-    // Remove stale app-generated stills (e.g. from an older frame-rust/daiblos run) before
-    // restoring so a poisoned per-monitor entry cannot keep the live-wallpaper still on screen.
-    let sanitized = sanitize_desktop_backup_sources(&mut backup);
-    let had_sources = !backup.desktop_monitors.is_empty() || backup.desktop_global_path.is_some();
-    if !had_sources {
+    // Remove stale app-generated stills (e.g. from an older frame-rust/daiblos run) and
+    // replace missing cached copies with Windows' recorded wallpaper source before restoring,
+    // so a poisoned entry or a cleared `static-sync` cache cannot keep the still on screen.
+    let candidates = query_original_wallpaper_candidates();
+    let mut changed = sanitize_desktop_backup_sources(&mut backup);
+    changed |= repair_desktop_backup_sources(&mut backup, candidates.first().map(PathBuf::as_path));
+    if backup.desktop_monitors.is_empty()
+        && backup.desktop_global_path.is_none()
+        && let Some(fallback) = candidates.first()
+    {
+        backup.desktop_global_path = Some(fallback.to_path_buf());
+        changed = true;
+    }
+    if backup.desktop_monitors.is_empty() && backup.desktop_global_path.is_none() {
         backup.desktop_saved = false;
         backup.desktop_position = None;
         let _ = backup.save(backup_path);
-        tracing::warn!("discarded static wallpaper backup containing only app-generated stills");
+        tracing::warn!("discarded static wallpaper backup without restorable sources");
         return Ok(());
     }
 
@@ -1128,10 +1328,14 @@ fn restore_desktop_wallpaper(backup_path: &Path) -> Result<(), String> {
             // SAFETY: Restores the previously queried `DESKTOP_WALLPAPER_POSITION` value.
             let _ = unsafe { dw.SetPosition(DESKTOP_WALLPAPER_POSITION(pos)) };
         }
-        for (mon_id, wp_path) in &backup.desktop_monitors {
+        for (mon_id, wp_path) in backup.desktop_monitors.iter_mut() {
             if !wp_path.is_file() {
-                errors.push(format!("missing backup `{}`", wp_path.display()));
-                continue;
+                let Some(fallback) = candidates.first() else {
+                    errors.push(format!("missing backup `{}`", wp_path.display()));
+                    continue;
+                };
+                *wp_path = fallback.to_path_buf();
+                changed = true;
             }
             let wide_mon = to_wide_null(mon_id);
             let clean = strip_extended_path_prefix(wp_path);
@@ -1147,24 +1351,34 @@ fn restore_desktop_wallpaper(backup_path: &Path) -> Result<(), String> {
         }
     }
 
-    if !restored_any && let Some(ref global_wp) = backup.desktop_global_path {
+    if !restored_any && let Some(global_wp) = backup.desktop_global_path.as_mut() {
+        if !global_wp.is_file() {
+            if let Some(fallback) = candidates.first() {
+                *global_wp = fallback.to_path_buf();
+                changed = true;
+            } else {
+                errors.push(format!("missing global backup `{}`", global_wp.display()));
+            }
+        }
         if global_wp.is_file() {
             match set_spi_desktop_wallpaper(global_wp) {
                 Ok(()) => restored_any = true,
                 Err(err) => errors.push(err),
             }
-        } else {
-            errors.push(format!("missing global backup `{}`", global_wp.display()));
         }
     }
 
-    if !restored_any && !errors.is_empty() {
-        if sanitized {
+    if !errors.is_empty() || !restored_any {
+        if changed {
             let _ = backup.save(backup_path);
         }
-        return Err(format!(
-            "could not restore original desktop wallpaper; backup kept for retry: {}",
+        let detail = if errors.is_empty() {
+            "no wallpaper could be applied".to_string()
+        } else {
             errors.join("; ")
+        };
+        return Err(format!(
+            "could not restore original Windows desktop wallpaper; backup kept for retry: {detail}"
         ));
     }
 
@@ -1406,6 +1620,55 @@ mod tests {
         assert_eq!(backup.desktop_monitors.get("original"), Some(&original));
         assert_eq!(backup.desktop_global_path, Some(global_backup));
         assert!(backup.desktop_saved);
+    }
+
+    #[test]
+    fn repairs_missing_backup_with_fallback_and_drops_unrecoverable() {
+        let dir = std::env::temp_dir().join(format!("frame_sw_repair_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create temp dir");
+        let fallback = dir.join("original.jpg");
+        fs::write(&fallback, b"original").expect("write fallback");
+        let missing = dir.join("missing_backup.png");
+
+        let mut backup = StaticWallpaperBackup {
+            desktop_saved: true,
+            desktop_position: Some(DWPOS_FILL.0),
+            desktop_global_path: Some(missing.clone()),
+            desktop_monitors: BTreeMap::from([("mon".to_string(), missing.clone())]),
+            lockscreen_saved: false,
+            lockscreen_backup_file: None,
+        };
+        assert!(repair_desktop_backup_sources(
+            &mut backup,
+            Some(fallback.as_path())
+        ));
+        assert_eq!(
+            backup.desktop_monitors.get("mon").map(PathBuf::as_path),
+            Some(fallback.as_path())
+        );
+        assert_eq!(
+            backup.desktop_global_path.as_deref(),
+            Some(fallback.as_path())
+        );
+        assert!(!repair_desktop_backup_sources(
+            &mut backup,
+            Some(fallback.as_path())
+        ));
+
+        let mut unrecoverable = StaticWallpaperBackup {
+            desktop_saved: true,
+            desktop_position: Some(DWPOS_FILL.0),
+            desktop_global_path: Some(missing.clone()),
+            desktop_monitors: BTreeMap::from([("mon".to_string(), missing)]),
+            lockscreen_saved: false,
+            lockscreen_backup_file: None,
+        };
+        assert!(repair_desktop_backup_sources(&mut unrecoverable, None));
+        assert!(unrecoverable.desktop_monitors.is_empty());
+        assert!(unrecoverable.desktop_global_path.is_none());
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
