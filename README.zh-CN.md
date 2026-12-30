@@ -209,13 +209,15 @@ cargo build --release -p daiblos-ui -p daiblos-tools
 需要 Windows 10 或 11、稳定版 Rust（edition 2024）以及 MSVC 构建工具。
 
 ```powershell
-.\scripts\build.ps1
-.\target\release\daiblos.exe
+dotnet tool install --global wix --version 5.0.2
+wix extension add -g WixToolset.UI.wixext/5.0.2
+wix extension add -g WixToolset.Util.wixext/5.0.2
+.\scripts\build-release.ps1 -Tag v0.1.0
 ```
 
-`scripts/build.ps1` 会构建 `daiblos-ui` 与 `daiblos-tools`，将 `daiblos-ui.exe` 重命名为 `daiblos.exe`，准备运行所需的 `libmpv-2.dll`，并将 `daiblos.exe`、`daiblos-tools.exe` 和 `libmpv-2.dll` 复制到 `./bin` 目录。完整构建日志会写入仓库根目录的 `build.log`。
+`scripts/build-release.ps1` 会以 release 模式构建 `daiblos-ui` 与 `daiblos-tools`，准备运行所需的 `libmpv-2.dll`，并仅暂存 `daiblos.exe`、`bin/daiblos-tools.exe`、`bin/libmpv-2.dll`、`LICENSE` 和 `THIRD_PARTY_NOTICES.txt`。脚本需要 WiX Toolset v5 及 UI/Util 扩展，最终在 `dist/` 生成 MSI、便携 ZIP 与 `SHA256SUMS.txt`。
 
-> 仓库不包含第三方程序、库或二进制资源（例如 `libmpv-2.dll`）。`scripts/build.ps1` 会在构建时从 [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) 的 `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z` 下载固定版本的 LGPL-2.1 构建并校验 SHA-256，缓存到本地 `third_party/mpv/`（不提交）；Linux 请通过发行版包管理器安装 `libmpv2`。
+> 仓库不包含第三方程序、库或二进制资源（例如 `libmpv-2.dll`）。`scripts/build-release.ps1` 会在构建时从 [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) 的 `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z` 下载固定版本的 LGPL-2.1 构建并校验 SHA-256，缓存到本地 `third_party/mpv/`（不提交）；Linux 请通过发行版包管理器安装 `libmpv2`。
 
 ### Linux
 

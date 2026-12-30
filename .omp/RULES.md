@@ -2,7 +2,7 @@
 
 - **Git 安全**：禁止把 GitHub token/密码/SSH 私钥/带凭据 URL 写入仓库；`git push` 必须经过用户当次明确同意；不提交本地笔记（`AGENTS.md`/`MEMORY.md`）、fixtures、构建产物。
 - **Git 分支**：默认开发分支 `develop`；功能/修复从 `develop` 切主题分支（`feature/*`/`fix/*`/`docs/*`/`chore/*`/`refactor/*`），测试通过后合并 `main`，再同步 `develop`；不要直接改 `main`。
-- **构建**：不要在 WSL 执行 `cargo build`；需要构建时让用户在 Windows 执行 `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`（可选 `-Profile debug`）。仅用户明确要求 Linux CI/测试检查时才在 WSL 跑 `cargo fmt`/`cargo xtask`。
+- **构建**：不要在 WSL 执行 `cargo build`；需要构建/发布包时让用户在 Windows 执行 `powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1`（可加 `-Tag v0.1.0`；旧 `scripts/build.ps1` 已移除，产物在 `dist/`）。仅用户明确要求 Linux CI/测试检查时才在 WSL 跑 `cargo fmt`/`cargo xtask`。
 - **桌面保护**：不要随意在用户桌面运行 worker 或 `daiblos-tools run-*`；不要擅自 taskkill 用户实例。
 - **Rust 安全**：`unsafe_op_in_unsafe_fn = "deny"`、Clippy `undocumented_unsafe_blocks = "deny"`；每个 `unsafe` 写 `// SAFETY:`；Win32/COM 句柄 RAII + `Drop`；不破坏 Windows 构建。
 - **UI**：主窗口 Apple/macOS dark（`crates/ui/frontend/css/tokens.css`，`#1c1c1f`/glass、`#0a84ff`、SF 字体栈、16px 圆角）；switch 开启态用 `#2563EB`（`--switch-on`）；前端源码只放 `crates/ui/frontend/`。

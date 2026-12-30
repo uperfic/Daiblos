@@ -209,13 +209,15 @@ Found a wallpaper that looks wrong? [Open an issue](https://github.com/uperfic/D
 Requirements: Windows 10 or 11, stable Rust (edition 2024) and the MSVC build tools.
 
 ```powershell
-.\scripts\build.ps1
-.\target\release\daiblos.exe
+dotnet tool install --global wix --version 5.0.2
+wix extension add -g WixToolset.UI.wixext/5.0.2
+wix extension add -g WixToolset.Util.wixext/5.0.2
+.\scripts\build-release.ps1 -Tag v0.1.0
 ```
 
-`scripts/build.ps1` builds `daiblos-ui` and `daiblos-tools`, renames `daiblos-ui.exe` to `daiblos.exe`, prepares the required `libmpv-2.dll`, and copies `daiblos.exe`, `daiblos-tools.exe` and `libmpv-2.dll` into `./bin`. The full build log is written to `build.log` in the repository root.
+`scripts/build-release.ps1` builds `daiblos-ui` and `daiblos-tools` in release mode, prepares the required `libmpv-2.dll`, and stages only `daiblos.exe`, `bin/daiblos-tools.exe`, `bin/libmpv-2.dll`, `LICENSE` and `THIRD_PARTY_NOTICES.txt`. It requires WiX Toolset v5 with the UI and Util extensions and writes the MSI, portable ZIP and `SHA256SUMS.txt` into `dist/`.
 
-> The repository does not include third-party programs, libraries or binary resources such as `libmpv-2.dll`. `scripts/build.ps1` downloads a pinned LGPL-2.1 build from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) at `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z`, verifies its SHA-256 hash, and caches it in `third_party/mpv/` (not committed). On Linux, install `libmpv2` through your package manager.
+> The repository does not include third-party programs, libraries or binary resources such as `libmpv-2.dll`. `scripts/build-release.ps1` downloads a pinned LGPL-2.1 build from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) at `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z`, verifies its SHA-256 hash, and caches it in `third_party/mpv/` (not committed). On Linux, install `libmpv2` through your package manager.
 
 ### Linux
 
