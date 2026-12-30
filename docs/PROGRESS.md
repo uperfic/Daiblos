@@ -293,3 +293,9 @@
 - Added `WindowMinimize`, `WindowToggleMaximize`, `WindowClose`, and `WindowDrag` IPC requests plus `window.*` i18n keys in all catalogs.
 - Reorganized the sidebar into three zones: navigation (with Displays/Settings moved up) beside the titlebar, library filters in the middle (only visible in library views), and playback/import controls pinned to the bottom with the same item styling.
 - Fixed restoring the original Windows desktop wallpaper on exit: backups containing app-generated `static-sync\still_*.png` frames are sanitized, per-monitor restores fall back to the global SystemParametersInfo backup, and the backup is kept for retry if restoration fails.
+
+
+## 2026-12-30 — Switch color & OMP context
+
+- Settings switches now use `#2563EB` (`--switch-on`) when enabled, with a matching focus ring instead of the status green.
+- Added native OMP project instructions (`.omp/AGENTS.md`) and sticky hard rules (`.omp/RULES.md`), migrated from the local pi notes.

@@ -104,14 +104,14 @@
   width: 18px;
 }
 .win-toggle input:checked + .win-toggle-track {
-  background: var(--status-live);
+  background: var(--switch-on);
   border-color: transparent;
 }
 .win-toggle input:checked + .win-toggle-track::before {
   transform: translateX(18px);
   background: #fff;
 }
-.win-toggle input:focus-visible + .win-toggle-track { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.35); }
+.win-toggle input:focus-visible + .win-toggle-track { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35); }
 .win-slider {
   accent-color: var(--accent);
 }
