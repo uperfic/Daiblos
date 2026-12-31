@@ -9,13 +9,12 @@
 </p>
 
 <p align="center">
-  <b>A local-first live wallpaper engine for Windows and Linux, written in Rust.</b><br />
+  <b>A local-first live wallpaper engine for Windows, written in Rust.</b><br />
   Play Wallpaper Engine scenes, videos, pictures, web pages, Live2D models and applications behind your desktop icons.
 </p>
 
 <p align="center">
   <a href="https://github.com/uperfic/Daiblos/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-2ea043?style=for-the-badge" alt="Download for Windows" /></a>
-  <a href="#linux"><img src="https://img.shields.io/badge/Get%20it%20for%20Linux%20(experimental)-E95420?style=for-the-badge" alt="Get it for Linux (experimental)" /></a>
 </p>
 
 <p align="center">
@@ -23,7 +22,6 @@
   <a href="https://github.com/uperfic/Daiblos/releases"><img src="https://img.shields.io/github/downloads/uperfic/Daiblos/total?color=2ea043&label=downloads" alt="Total downloads" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue.svg" alt="License: GPL-3.0-only" /></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20(incl.%2024H2)-0078D4.svg" alt="Windows 10 and 11" />
-  <img src="https://img.shields.io/badge/Linux-GNOME%2046%2B%20on%20Wayland-E95420.svg" alt="Linux with GNOME 46 or newer on Wayland" />
 </p>
 
 <p align="center">
@@ -48,7 +46,6 @@ Play what you already have: Daiblos reads your Wallpaper Engine subscriptions fr
 - **Lightweight by design.** The manager is a separate process, and wallpapers pause automatically when covered by a fullscreen or maximized app, on battery saver, or on the lock screen.
 - **Works with your library.** Reads Steam Workshop subscriptions directly, or imports individual files and folders.
 - **Hardware friendly.** On dual-GPU laptops, scenes and videos use the integrated GPU unless you choose otherwise.
-- **Cross-platform.** Full desktop integration on Windows; experimental Wayland support on Linux via GNOME or layer-shell (Hyprland).
 - **Open source.** Licensed under `GPL-3.0-only`; no account, no telemetry.
 
 ## Origin and independent development
@@ -106,35 +103,12 @@ Builds are not code signed yet. SmartScreen may ask before the first launch, and
 gh attestation verify <downloaded-file> --repo uperfic/Daiblos
 ```
 
-### Linux
-
-Linux support is new and experimental. The primary tested setup is Ubuntu 26.04 with GNOME 50. The `.deb` targets x86_64, Ubuntu 24.04 or newer, and GNOME 46 or newer on Wayland.
-
-1. Download **`daiblos_*_amd64.deb`** from [Releases](https://github.com/uperfic/Daiblos/releases/latest), then install it from the folder where you saved it:
-
-   ```sh
-   sudo apt install ./daiblos_*_amd64.deb
-   ```
-
-2. Log out and back in so GNOME finds the included Shell extension, which keeps wallpaper windows behind your desktop windows.
-3. Open **daiblos** and press **Enable** in the extension notice.
-
-**Arch Linux:** download `daiblos-git-*-x86_64.pkg.tar.zst` and `SHA256SUMS-arch.txt` from the same [release](https://github.com/uperfic/Daiblos/releases) into an empty folder, then run:
-
-```sh
-sha256sum -c SHA256SUMS-arch.txt && sudo pacman -U ./daiblos-git-*-x86_64.pkg.tar.zst
-```
-
-If a release does not include an Arch package, build it from the [PKGBUILD](scripts/linux/packaging/arch/README.md). It is not published on the AUR yet. Hyprland support is experimental and needs no extension; an AppImage build script is also available.
-
-Not supported on Linux yet: application wallpapers, one wallpaper stretched across displays, matching lock screen/static wallpaper, hiding desktop icons, and automatic updates. Clicks inside wallpapers work on Hyprland but not on GNOME; global hotkeys need GNOME 48 or newer. See the [Linux user guide](docs/linux/USER_GUIDE.md) and [troubleshooting page](docs/linux/TROUBLESHOOTING.md) for details.
-
 ### Do I need Wallpaper Engine?
 
 | What you want to play | Requires Wallpaper Engine on Steam? |
 | --- | --- |
 | Video, picture, GIF, web, Live2D, applications, and free Discover sources | **No** |
-| Online media (YouTube, Bilibili) | **No**, but requires `yt-dlp` (`winget install yt-dlp.yt-dlp` or `sudo apt install yt-dlp`); `ffmpeg` is optional for HD downloads |
+| Online media (YouTube, Bilibili) | **No**, but requires `yt-dlp` (`winget install yt-dlp.yt-dlp`); `ffmpeg` is optional for HD downloads |
 | Wallpaper Engine scenes and Steam Workshop items | **Yes**: stock shaders and your subscriptions are read from your own installation |
 
 ## Performance
@@ -169,36 +143,11 @@ cargo build --release -p daiblos-ui -p daiblos-tools
 
 </details>
 
-### Linux
-
-Measured with the 3.0.0 `.deb` on Ubuntu 26.04 with GNOME 50 (i7-12650H, Intel UHD graphics, RTX 3050 Ti unused), on one virtual 1920×1080 display at 30 FPS.
-
-<details>
-<summary>Benchmark details</summary>
-
-| Wallpaper | Memory | Graphics memory | CPU (one core) | GPU: 3D | GPU: video |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 1080p video (H.264) | 78 MB | 93 MB | 3% | 4% | 8% |
-| 4K video (H.264) | 101 MB | 232 MB | 4% | 11% | 22% |
-| Picture (1080p) | 74 MB | 96 MB | under 1% | 0% | 0% |
-| GIF (480×270) | 71 MB | 59 MB | 2% | 1% | 0% |
-| Small scene (3 layers, 1 particle system) | 41 MB | 64 MB | 2% | 1% | 0% |
-| Web page (simple canvas animation) | 158 MB | 153 MB | 6% | 4% | 0% |
-| *Manager closed to tray* | *18 MB* | *0 MB* | *0%* | *0%* | *0%* |
-| *Manager window open, empty library* | *223 MB* | *169 MB* | *under 1%* | *0%* | *0%* |
-
-- **Memory** is proportional set size (PSS): private memory plus a fair share of shared libraries, summed over all processes. **Graphics memory** comes on top; integrated graphics take it from normal RAM.
-- The manager is a separate process, so add its row to the wallpaper's.
-- These figures are not comparable with the Windows ones: machine, wallpapers and memory accounting all differ. Steam Workshop scenes have not been measured on Linux.
-
-</details>
-
 ## Known limitations
 
 - **Scene fidelity:** not every scene looks exactly as it does in Wallpaper Engine. Some effects, custom shaders and lighting cases differ; 3D shadows and ambient occlusion are simplified.
 - **Live2D:** supports Cubism 3 to 5 models only.
-- **Linux:** several Windows-only desktop integrations are unavailable; see [Linux](#linux) and the [known limits](docs/linux/GNOME.md).
-- **Packaging:** Windows builds are unsigned; Linux packages are experimental.
+- **Packaging:** Windows builds are unsigned.
 
 Found a wallpaper that looks wrong? [Open an issue](https://github.com/uperfic/Daiblos/issues) with its Workshop ID and a screenshot.
 
@@ -217,22 +166,7 @@ wix extension add -g WixToolset.Util.wixext/5.0.2
 
 `scripts/build-release.ps1` builds `daiblos-ui` and `daiblos-tools` in release mode, prepares the required `libmpv-2.dll`, and stages only `daiblos.exe`, `bin/daiblos-tools.exe`, `bin/libmpv-2.dll`, `LICENSE` and `THIRD_PARTY_NOTICES.txt`. It requires WiX Toolset v5 with the UI and Util extensions and writes the MSI, portable ZIP and `SHA256SUMS.txt` into `dist/`.
 
-> The repository does not include third-party programs, libraries or binary resources such as `libmpv-2.dll`. `scripts/build-release.ps1` downloads a pinned LGPL-2.1 build from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) at `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z`, verifies its SHA-256 hash, and caches it in `third_party/mpv/` (not committed). On Linux, install `libmpv2` through your package manager.
-
-### Linux
-
-Requirements: stable Rust (Ubuntu packages below; see the [Linux build instructions](docs/linux.md) for Arch and other systems).
-
-```sh
-sudo apt install build-essential pkg-config libasound2-dev libwayland-dev libwebkit2gtk-4.1-dev libgtk-3-dev libmpv2
-scripts/linux/packaging/build-deb.sh   # dist/daiblos_<version>_amd64.deb
-```
-
-Run formatting, strict Clippy and tests with:
-
-```sh
-cargo xtask ci
-```
+> The repository does not include third-party programs, libraries or binary resources such as `libmpv-2.dll`. `scripts/build-release.ps1` downloads a pinned LGPL-2.1 build from [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) at `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z`, verifies its SHA-256 hash, and caches it in `third_party/mpv/` (not committed).
 
 <details>
 <summary>Command-line tools and project layout</summary>
@@ -256,18 +190,16 @@ crates/
 ├── script/        SceneScript (QuickJS)
 ├── audio/         audio spectrum, media sessions, scene sound
 ├── video/         libmpv playback
-├── web/           WebView2 and WebKitGTK hosts, Wallpaper Engine web API
+├── web/           WebView2 host, Wallpaper Engine web API
 ├── ui/            desktop app
 └── tools/         wallpaper worker and command-line tools
-linux/             GNOME Shell extension, packaging and test scripts
 ```
 
 </details>
 
 ## Documentation
 
-- **User and platform guides:** [Linux user guide](docs/linux/USER_GUIDE.md), [making wallpapers on Linux](docs/linux/MAKE_WALLPAPERS.md), [troubleshooting](docs/linux/TROUBLESHOOTING.md), [GNOME details and limits](docs/linux/GNOME.md)
-- **Development:** [contributing](CONTRIBUTING.md), [security policy](SECURITY.md), [Linux build notes](docs/linux.md), [progress log](docs/PROGRESS.md)
+- **Development:** [contributing](CONTRIBUTING.md), [security policy](SECURITY.md), [progress log](docs/PROGRESS.md)
 - **Formats and research:** [format notes](docs/formats/README.md), [research notes](docs/research/)
 - **Third-party notices:** [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)
 
