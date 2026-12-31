@@ -9,13 +9,12 @@
 </p>
 
 <p align="center">
-  <b>用 Rust 编写的本地优先动态壁纸引擎，支持 Windows 与 Linux。</b><br />
+  <b>用 Rust 编写的本地优先动态壁纸引擎，支持 Windows。</b><br />
   在桌面图标后方播放 Wallpaper Engine 场景、视频、图片、网页、Live2D 模型和应用程序。
 </p>
 
 <p align="center">
   <a href="https://github.com/uperfic/Daiblos/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-2ea043?style=for-the-badge" alt="下载 Windows 版" /></a>
-  <a href="#linux"><img src="https://img.shields.io/badge/Get%20it%20for%20Linux%20(experimental)-E95420?style=for-the-badge" alt="获取 Linux 版（实验性）" /></a>
 </p>
 
 <p align="center">
@@ -23,7 +22,6 @@
   <a href="https://github.com/uperfic/Daiblos/releases"><img src="https://img.shields.io/github/downloads/uperfic/Daiblos/total?color=2ea043&label=downloads" alt="总下载量" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue.svg" alt="许可证：GPL-3.0-only" /></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20(incl.%2024H2)-0078D4.svg" alt="Windows 10 与 11" />
-  <img src="https://img.shields.io/badge/Linux-GNOME%2046%2B%20on%20Wayland-E95420.svg" alt="Linux：Wayland 上的 GNOME 46 或更高版本" />
 </p>
 
 <p align="center">
@@ -48,7 +46,6 @@ Daiblos 是用 Rust 编写的原生桌面动态壁纸管理器。它让动态壁
 - **轻量设计。** 管理器是独立进程；当全屏或最大化应用遮挡壁纸、开启省电模式或锁定屏幕时，壁纸会自动暂停。
 - **兼容现有壁纸库。** 可直接读取 Steam 创意工坊订阅，也可导入单个文件或文件夹。
 - **对硬件友好。** 在双显卡笔记本上，场景和视频默认使用集成显卡，除非你另有设置。
-- **跨平台。** Windows 提供完整桌面集成；Linux 通过 GNOME 或 layer-shell（Hyprland）提供实验性 Wayland 支持。
 - **开源。** 采用 `GPL-3.0-only` 许可证；无需账号，不收集遥测数据。
 
 ## 起源与独立开发
@@ -106,35 +103,12 @@ Daiblos 与原项目及其作者不存在隶属关系，也未获得其背书。
 gh attestation verify <downloaded-file> --repo uperfic/Daiblos
 ```
 
-### Linux
-
-Linux 支持仍是实验性的新功能。主要测试环境为 Ubuntu 26.04 + GNOME 50。`.deb` 面向 x86_64、Ubuntu 24.04 或更高版本，以及 Wayland 上的 GNOME 46 或更高版本。
-
-1. 从 [Releases](https://github.com/uperfic/Daiblos/releases/latest) 下载 **`daiblos_*_amd64.deb`**，并在保存该文件的目录中安装：
-
-   ```sh
-   sudo apt install ./daiblos_*_amd64.deb
-   ```
-
-2. 注销并重新登录，让 GNOME 找到软件包附带的 Shell 扩展。该扩展负责让壁纸保持在桌面窗口后方。
-3. 打开 **daiblos**，并在扩展提示中点击 **启用**。
-
-**Arch Linux：** 从同一个 [release](https://github.com/uperfic/Daiblos/releases) 页面下载 `daiblos-git-*-x86_64.pkg.tar.zst` 和 `SHA256SUMS-arch.txt` 到一个空文件夹，然后运行：
-
-```sh
-sha256sum -c SHA256SUMS-arch.txt && sudo pacman -U ./daiblos-git-*-x86_64.pkg.tar.zst
-```
-
-如果某个版本未包含 Arch 软件包，请使用 [PKGBUILD](scripts/linux/packaging/arch/README.md) 自行构建。该软件包尚未发布到 AUR。Hyprland 支持仍为实验性功能，且无需扩展；此外还提供了 AppImage 构建脚本。
-
-Linux 目前尚未支持：应用程序壁纸、跨显示器拉伸同一张壁纸、同步锁屏和静态壁纸、隐藏桌面图标以及自动更新。壁纸内的点击操作在 Hyprland 上可用，但在 GNOME 上不可用；全局快捷键需要 GNOME 48 或更高版本。其余内容请参阅 [Linux 用户指南](docs/linux/USER_GUIDE.md) 和 [故障排查页面](docs/linux/TROUBLESHOOTING.md)。
-
 ### 需要 Wallpaper Engine 吗？
 
 | 想要播放的内容 | 需要在 Steam 上安装 Wallpaper Engine 吗？ |
 | --- | --- |
 | 视频、图片、GIF、网页、Live2D、应用程序，以及发现中的免费来源 | **不需要** |
-| 网络媒体（YouTube、Bilibili） | **不需要**，但需要 `yt-dlp`（`winget install yt-dlp.yt-dlp` 或 `sudo apt install yt-dlp`）；下载高清视频时可选安装 `ffmpeg` |
+| 网络媒体（YouTube、Bilibili） | **不需要**，但需要 `yt-dlp`（`winget install yt-dlp.yt-dlp`）；下载高清视频时可选安装 `ffmpeg` |
 | Wallpaper Engine 场景和 Steam 创意工坊 | **需要**：内置着色器和你的订阅内容会从本地安装中读取 |
 
 ## 性能
@@ -169,36 +143,11 @@ cargo build --release -p daiblos-ui -p daiblos-tools
 
 </details>
 
-### Linux
-
-使用 3.0.0 版 `.deb`，在 Ubuntu 26.04 + GNOME 50（i7-12650H、Intel UHD 核显、未使用 RTX 3050 Ti）以及一块虚拟 1920×1080 显示器、30 FPS 下测得。
-
-<details>
-<summary>基准数据</summary>
-
-| 壁纸 | 内存 | 显存 | CPU（单核） | GPU：3D | GPU：视频 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 1080p 视频（H.264） | 78 MB | 93 MB | 3% | 4% | 8% |
-| 4K 视频（H.264） | 101 MB | 232 MB | 4% | 11% | 22% |
-| 图片（1080p） | 74 MB | 96 MB | 低于 1% | 0% | 0% |
-| GIF（480×270） | 71 MB | 59 MB | 2% | 1% | 0% |
-| 小型场景（3 个图层，1 个粒子系统） | 41 MB | 64 MB | 2% | 1% | 0% |
-| 网页（简单 Canvas 动画） | 158 MB | 153 MB | 6% | 4% | 0% |
-| *管理器关闭到托盘* | *18 MB* | *0 MB* | *0%* | *0%* | *0%* |
-| *管理器窗口打开，库为空* | *223 MB* | *169 MB* | *低于 1%* | *0%* | *0%* |
-
-- **内存** 为比例集大小（PSS）：私有内存加上应分摊的共享库内存，并对所有进程求和。**显存** 是额外计算的；集成显卡的显存来自普通内存。
-- 管理器是独立进程，因此需要将其占用与壁纸进程的占用相加。
-- 这些数据不能与 Windows 数据直接比较：机器、壁纸和内存统计方式均不同。Linux 上尚未测量 Steam 创意工坊场景。
-
-</details>
-
 ## 已知限制
 
 - **场景还原度：** 并非所有场景都显示得与 Wallpaper Engine 完全一致。部分特效、自定义着色器和光照情况存在差异；3D 阴影和环境光遮蔽为简化实现。
 - **Live2D：** 仅支持 Cubism 3 至 5 模型。
-- **Linux：** 部分 Windows 专属桌面集成不可用；请参阅 [Linux](#linux) 和[已知限制](docs/linux/GNOME.md)。
-- **打包：** Windows 构建尚未签名；Linux 软件包仍为实验性。
+- **打包：** Windows 构建尚未签名。
 
 如果某个壁纸显示异常？请带上创意工坊 ID 和截图 [提交 issue](https://github.com/uperfic/Daiblos/issues)。
 
@@ -217,22 +166,7 @@ wix extension add -g WixToolset.Util.wixext/5.0.2
 
 `scripts/build-release.ps1` 会以 release 模式构建 `daiblos-ui` 与 `daiblos-tools`，准备运行所需的 `libmpv-2.dll`，并仅暂存 `daiblos.exe`、`bin/daiblos-tools.exe`、`bin/libmpv-2.dll`、`LICENSE` 和 `THIRD_PARTY_NOTICES.txt`。脚本需要 WiX Toolset v5 及 UI/Util 扩展，最终在 `dist/` 生成 MSI、便携 ZIP 与 `SHA256SUMS.txt`。
 
-> 仓库不包含第三方程序、库或二进制资源（例如 `libmpv-2.dll`）。`scripts/build-release.ps1` 会在构建时从 [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) 的 `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z` 下载固定版本的 LGPL-2.1 构建并校验 SHA-256，缓存到本地 `third_party/mpv/`（不提交）；Linux 请通过发行版包管理器安装 `libmpv2`。
-
-### Linux
-
-需要稳定版 Rust（以下为 Ubuntu 所需软件包；Arch 及其他系统请参阅 [Linux 构建说明](docs/linux.md)）。
-
-```sh
-sudo apt install build-essential pkg-config libasound2-dev libwayland-dev libwebkit2gtk-4.1-dev libgtk-3-dev libmpv2
-scripts/linux/packaging/build-deb.sh   # dist/daiblos_<version>_amd64.deb
-```
-
-运行格式检查、严格 Clippy 与测试：
-
-```sh
-cargo xtask ci
-```
+> 仓库不包含第三方程序、库或二进制资源（例如 `libmpv-2.dll`）。`scripts/build-release.ps1` 会在构建时从 [zhongfly/mpv-winbuild](https://github.com/zhongfly/mpv-winbuild) 的 `https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-19-af46702b05/mpv-dev-lgpl-x86_64-20261219-git-af46702b05.7z` 下载固定版本的 LGPL-2.1 构建并校验 SHA-256，缓存到本地 `third_party/mpv/`（不提交）。
 
 <details>
 <summary>命令行工具与项目结构</summary>
@@ -256,18 +190,16 @@ crates/
 ├── script/        SceneScript（QuickJS）
 ├── audio/         音频频谱、媒体会话、场景声音
 ├── video/         libmpv 播放
-├── web/           WebView2 与 WebKitGTK 宿主、Wallpaper Engine 网页 API
+├── web/           WebView2 宿主、Wallpaper Engine 网页 API
 ├── ui/            桌面应用
 └── tools/         壁纸 worker 与命令行工具
-linux/             GNOME Shell 扩展、打包和测试脚本
 ```
 
 </details>
 
 ## 文档
 
-- **用户与平台指南：** [Linux 用户指南](docs/linux/USER_GUIDE.md)、[Linux 壁纸制作](docs/linux/MAKE_WALLPAPERS.md)、[故障排查](docs/linux/TROUBLESHOOTING.md)、[GNOME 细节与限制](docs/linux/GNOME.md)
-- **开发：** [贡献指南](CONTRIBUTING.md)、[安全策略](SECURITY.md)、[Linux 构建说明](docs/linux.md)、[进展记录](docs/PROGRESS.md)
+- **开发：** [贡献指南](CONTRIBUTING.md)、[安全策略](SECURITY.md)、[进展记录](docs/PROGRESS.md)
 - **格式与研究：** [格式笔记](docs/formats/README.md)、[研究笔记](docs/research/)
 - **第三方声明：** [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)
 
